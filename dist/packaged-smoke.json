@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "tk": "9.0.4",
+  "ui_initialized": true,
+  "bundled_licenses": true,
+  "notation_only": true,
+  "toolbar_icons": true,
+  "board_badge": true,
+  "brilliant_badge": true,
+  "engine": "Stockfish 19",
+  "coach_grade": "嚴重失誤",
+  "brilliant_grade": "Brilliant",
+  "move": "c7c5",
+  "difficulty": "1400",
+  "levels": 7
+}
