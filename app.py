@@ -12,7 +12,7 @@ import chess
 from game import Game, square_at
 from engine_service import EngineService, resource_path
 from training import DIFFICULTIES, PROFILES, DEFAULT_DIFFICULTY, thinking_time
-from desktop_ui import BG, PANEL, TEXT, MUTED, ACCENT, FONT, build_layout, show_setup
+from desktop_ui import BG, PANEL, TEXT, MUTED, ACCENT, FONT, build_layout, build_navigation, show_setup
 
 LIGHT = "#ece5d5"
 DARK = "#708c91"
@@ -36,6 +36,7 @@ class ChessApp:
     def __init__(self, root, save_dir=SAVE_DIR):
         self.root = root
         self.save_dir = save_dir
+        self.page = None
         self.game = Game()
         self.started = False
         self.white_bottom = True
@@ -67,7 +68,7 @@ class ChessApp:
         self.review_line = tk.StringVar(value="")
         self.review_chance = tk.StringVar(value="對手留下的機會會等你回應後才揭示。")
         self.review_stats = tk.StringVar(value="尚無走步評價")
-        root.title("Chess Desk 1.4｜國際象棋教練")
+        root.title("Chess Desk 1.5｜國際象棋教練")
         self.ui_scale = max(1, min(2.5, root.winfo_fpixels("1i")/96))
         root.tk.call("tk", "scaling", 4/3*self.ui_scale)
         root.geometry(f"{min(self.px(1280), root.winfo_screenwidth()-self.px(40))}x{min(self.px(900), root.winfo_screenheight()-self.px(60))}")
@@ -83,7 +84,7 @@ class ChessApp:
         root.after(80, self._poll)
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.bind("<Escape>", lambda _: self._deselect())
-        self.render()
+        self.show_menu()
 
     def label(self, parent, text=None, **kw):
         return tk.Label(parent, text=text, bg=kw.pop("bg", BG), fg=kw.pop("fg", TEXT),
@@ -101,7 +102,41 @@ class ChessApp:
         return max(1, round(value*self.ui_scale))
 
     def _build(self):
+        self.play_page = tk.Frame(self.root, bg=BG)
         build_layout(self, resource_path("assets"))
+        build_navigation(self)
+
+    def _show_page(self, page):
+        if self.page is page:
+            return
+        if self.page is not None:
+            self.page.pack_forget()
+        self.page = page
+        page.pack(fill="both", expand=True)
+
+    def show_menu(self):
+        if self.page is self.play_page:
+            self.invalidate()
+            self.save()
+        self._show_page(self.menu_page)
+        self.play_menu_btn.focus_set()
+
+    def show_play(self):
+        self._show_page(self.play_page)
+        self.render()
+        self.maybe_search()
+        self.start_btn.focus_set()
+
+    def show_placeholder(self, title, symbol):
+        self.placeholder_title.configure(text=title)
+        self.placeholder_icon.configure(text=symbol)
+        self._show_page(self.placeholder_page)
+        self.placeholder_back_btn.focus_set()
+
+    def play_shortcut(self, action):
+        if self.page is self.play_page:
+            action()
+            return "break"
 
     def open_setup(self):
         show_setup(self)
@@ -213,7 +248,7 @@ class ChessApp:
         self.maybe_search()
 
     def maybe_search(self):
-        if not self.started or not self.ready or self.busy or self.error:
+        if self.page is not self.play_page or not self.started or not self.ready or self.busy or self.error:
             return
         review_ply = self.pending_review()
         if review_ply is None and (self.game.result != "*" or self.game.human_turn):
@@ -244,8 +279,9 @@ class ChessApp:
                     self.ready = True
                     self.engine_name = event[1]
                     self.engine_text.set("● " + self.engine_name)
-                    self.render()
-                    self.maybe_search()
+                    if self.page is self.play_page:
+                        self.render()
+                        self.maybe_search()
                 elif kind == "move" and event[1] == self.token and self.busy:
                     self.busy = False
                     move, info = event[2:]
@@ -288,8 +324,9 @@ class ChessApp:
         self.busy = False
         self.error = text
         self.engine_text.set("棋引擎無法使用")
-        self.render()
-        messagebox.showerror("棋引擎錯誤", "請關閉後重新開啟程式。\n\n" + text, parent=self.root)
+        if self.page is self.play_page:
+            self.render()
+            messagebox.showerror("棋引擎錯誤", "請關閉後重新開啟程式。\n\n" + text, parent=self.root)
 
     def render(self):
         human = "白棋" if self.game.human else "黑棋"
@@ -299,6 +336,7 @@ class ChessApp:
         board = self.game.board
         if self.error:
             self.status.set("棋引擎無法使用，請重新開啟程式")
+            self.detail.set(self.error)
         elif not self.started:
             self.status.set("選擇棋色，開始你的對局")
         elif self.game.result != "*":
@@ -484,8 +522,11 @@ class ChessApp:
         return result[0]
 
     def _deselect(self):
-        self.selected = None
-        self.draw_board()
+        if self.page is self.play_page:
+            self.selected = None
+            self.draw_board()
+        elif self.page is self.placeholder_page:
+            self.show_menu()
 
     def undo(self):
         if self.game.board.move_stack:
@@ -568,6 +609,14 @@ def self_test(report_path):
             root.withdraw()
             app = ChessApp(root, save_dir=Path(folder))
             root.update_idletasks()
+            report["main_menu"] = app.page is app.menu_page and len(app.mode_buttons) == 3
+            for index, title in ((1, "殘局練習"), (2, "棋局復盤")):
+                app.mode_buttons[index].invoke()
+                report["main_menu"] &= (app.page is app.placeholder_page and app.placeholder_title.cget("text") == title)
+                app.placeholder_back_btn.invoke()
+                report["main_menu"] &= app.page is app.menu_page
+            app.play_menu_btn.invoke()
+            report["main_menu"] &= app.page is app.play_page
             report["tk"] = root.tk.call("info", "patchlevel")
             report["ui_initialized"] = True
             report["bundled_licenses"] = resource_path("licenses/Tcl.txt").is_file()
@@ -630,7 +679,8 @@ def self_test(report_path):
                                   levels=len(DIFFICULTIES),
                                   ok=event[2] in board.legal_moves and report["bundled_licenses"] and report["board_badge"] and
                                      report.get("coach_grade") == "嚴重失誤" and report["brilliant_badge"] and
-                                     report.get("brilliant_grade") == "Brilliant" and report["notation_only"] and report["toolbar_icons"])
+                                     report.get("brilliant_grade") == "Brilliant" and report["notation_only"] and
+                                     report["toolbar_icons"] and report["main_menu"])
                     break
         finally:
             service.close()

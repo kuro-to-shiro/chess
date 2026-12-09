@@ -95,7 +95,7 @@ def build_layout(app, asset_root):
                     foreground=TEXT, arrowcolor=ACCENT, padding=px(7))
     style.map("TCombobox", fieldbackground=[("readonly", "#2b3a4b")], foreground=[("readonly", TEXT)])
 
-    body = tk.Frame(app.root, bg=BG)
+    body = tk.Frame(app.play_page, bg=BG)
     body.pack(fill="both", expand=True, padx=px(22), pady=px(16))
     body.grid_rowconfigure(0, weight=1)
     body.grid_columnconfigure(0, weight=65, minsize=px(500))
@@ -107,12 +107,14 @@ def build_layout(app, asset_root):
 
     top = tk.Frame(left, bg=BG)
     top.pack(fill="x", padx=px(24), pady=(0, px(5)))
+    navigation = tk.Frame(top, bg=BG)
+    navigation.grid(row=0, column=0, padx=(0, px(10)))
+    app.button(navigation, "‹ 主選單", app.show_menu).pack()
     top.grid_columnconfigure(1, weight=1)
-    app.label(top, "♟", font=("Segoe UI Symbol", 24), fg=ACCENT).grid(row=0, column=0, padx=(0, px(10)))
     app.opponent = app.label(top, "電腦 · 入門（約 1100 Elo）", font=(FONT, 12, "bold"))
     app.opponent.configure(justify="left", anchor="w")
     app.opponent.grid(row=0, column=1, sticky="ew")
-    top.bind("<Configure>", lambda e: app.opponent.configure(wraplength=max(px(150), e.width-px(210))))
+    top.bind("<Configure>", lambda e: app.opponent.configure(wraplength=max(px(100), e.width-px(290))))
     app.settings_btn = app.button(top, "⚙", app.open_setup)
     app.settings_btn.configure(font=("Segoe UI Symbol", 17), padx=px(10), pady=px(4))
     app.settings_btn.grid(row=0, column=3)
@@ -172,10 +174,58 @@ def build_layout(app, asset_root):
     app.history.configure(yscrollcommand=scroll.set)
     scroll.pack(side="right", fill="y")
     app.history.pack(fill="both", expand=True)
-    app.root.bind("<Control-n>", lambda _: app.open_setup())
-    app.root.bind("<Control-z>", lambda _: app.undo())
-    app.root.bind("<Control-f>", lambda _: app.flip())
-    app.root.bind("<Control-s>", lambda _: app.export())
+    for key, action in (("n", app.open_setup), ("z", app.undo), ("f", app.flip), ("s", app.export)):
+        app.root.bind(f"<Control-{key}>", lambda _, callback=action: app.play_shortcut(callback))
+
+
+def build_navigation(app):
+    px = app.px
+    app.menu_page = tk.Frame(app.root, bg=BG)
+    content = tk.Frame(app.menu_page, bg=BG)
+    content.place(relx=.5, rely=.47, relwidth=.87, anchor="center")
+    app.label(content, "CHESS DESK", fg=ACCENT, font=("Segoe UI", 13, "bold")).pack(anchor="w")
+    app.label(content, "主選單", font=(FONT, 35, "bold")).pack(anchor="w", pady=(px(4), px(30)))
+
+    cards = tk.Frame(content, bg=BG)
+    cards.pack(fill="x")
+    modes = (
+        ("棋局對弈", "♞", "選擇棋色與難度，和電腦對弈。", "進入對弈  →", app.show_play),
+        ("殘局練習", "♔", "從特定殘局開始，練習關鍵走法。", "尚未開放  →", None),
+        ("棋局復盤", "♜", "重看棋局，檢視對局中的關鍵走法。", "尚未開放  →", None),
+    )
+    app.mode_buttons = []
+    for column, (title, symbol, description, button_text, action) in enumerate(modes):
+        cards.grid_columnconfigure(column, weight=1, uniform="mode")
+        card = tk.Frame(cards, bg=PANEL, highlightbackground="#56616c" if action else "#304151",
+                        highlightthickness=1)
+        card.grid(row=0, column=column, sticky="nsew", padx=(px(14) if column else 0, 0))
+        accent = tk.Frame(card, bg=ACCENT if action else "#405667", height=px(3))
+        accent.pack(fill="x")
+        inner = tk.Frame(card, bg=PANEL, padx=px(20), pady=px(18))
+        inner.pack(fill="both", expand=True)
+        app.label(inner, symbol, bg=PANEL, fg=ACCENT if action else MUTED,
+                  font=("Segoe UI Symbol", 31)).pack(anchor="w")
+        app.label(inner, title, bg=PANEL, font=(FONT, 19, "bold")).pack(anchor="w", pady=(px(6), px(6)))
+        copy = app.label(inner, description, bg=PANEL, fg=MUTED, justify="left", anchor="w", wraplength=px(180))
+        copy.pack(fill="x", pady=(0, px(18)))
+        inner.bind("<Configure>", lambda e, label=copy: label.configure(wraplength=max(px(120), e.width-px(40))))
+        command = action or (lambda name=title, glyph=symbol: app.show_placeholder(name, glyph))
+        button = app.button(inner, button_text, command, primary=bool(action))
+        button.pack(side="bottom", fill="x")
+        app.mode_buttons.append(button)
+    app.play_menu_btn = app.mode_buttons[0]
+
+    app.placeholder_page = tk.Frame(app.root, bg=BG)
+    feature = tk.Frame(app.placeholder_page, bg=PANEL, highlightbackground="#304151", highlightthickness=1,
+                       padx=px(48), pady=px(32))
+    feature.place(relx=.5, rely=.47, anchor="center")
+    app.placeholder_icon = app.label(feature, "", bg=PANEL, fg=ACCENT, font=("Segoe UI Symbol", 40))
+    app.placeholder_icon.pack()
+    app.placeholder_title = app.label(feature, "", bg=PANEL, font=(FONT, 25, "bold"))
+    app.placeholder_title.pack(pady=(px(6), px(8)))
+    app.label(feature, "此功能尚未開放。", bg=PANEL, fg=MUTED, font=(FONT, 12)).pack()
+    app.placeholder_back_btn = app.button(feature, "‹ 返回主選單", app.show_menu)
+    app.placeholder_back_btn.pack(pady=(px(24), 0))
 
 
 def show_setup(app):

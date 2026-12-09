@@ -33,6 +33,7 @@ class AppTrainingTests(unittest.TestCase):
         self.mock.start()
         self.app = ChessApp(self.root, Path(self.folder.name))
         self.app.ready = True
+        self.app.show_play()
 
     def tearDown(self):
         self.app.close()
@@ -236,6 +237,32 @@ class AppTrainingTests(unittest.TestCase):
         self.app.save()
         data = json.loads((Path(self.folder.name)/"game.json").read_text(encoding="utf-8"))
         self.assertNotIn("seconds", data)
+
+    def test_menu_routes_placeholders_and_pauses_pending_reply(self):
+        self.app.started = True
+        self.app.game.move(chess.Move.from_uci("e2e4"))
+        self.app.maybe_search()
+        old_token = self.app.token
+        self.app.show_menu()
+        self.assertFalse(self.app.busy)
+        self.assertNotEqual(self.app.token, old_token)
+        self.app.engine.events.put(("move", old_token, chess.Move.from_uci("e7e5"), {"difficulty": "1100"}))
+
+        for index, title in ((1, "殘局練習"), (2, "棋局復盤")):
+            self.app.mode_buttons[index].invoke()
+            self.assertIs(self.app.page, self.app.placeholder_page)
+            self.assertEqual(self.app.placeholder_title.cget("text"), title)
+            self.app._poll()
+            self.app.placeholder_back_btn.invoke()
+            self.assertIs(self.app.page, self.app.menu_page)
+        self.assertEqual(len(self.app.engine.calls), 1)
+        self.assertEqual(self.app.game.board.ply(), 1)
+
+        self.app.play_menu_btn.invoke()
+        self.assertIs(self.app.page, self.app.play_page)
+        self.assertEqual(len(self.app.engine.calls), 2)
+        self.assertTrue(self.app.busy)
+        self.assertEqual(self.app.game.board.peek().uci(), "e2e4")
 
 
 if __name__ == "__main__":
