@@ -15,6 +15,7 @@ class AppIntegration(unittest.TestCase):
         self.root = tk.Tk()
         self.root.withdraw()
         self.app = ChessApp(self.root, Path(self.folder.name))
+        self.app.play_menu_btn.invoke()
         self.wait_for(lambda: self.app.ready)
 
     def tearDown(self):

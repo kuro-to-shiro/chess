@@ -1,5 +1,6 @@
 {
   "ok": true,
+  "main_menu": true,
   "tk": "9.0.4",
   "ui_initialized": true,
   "bundled_licenses": true,
