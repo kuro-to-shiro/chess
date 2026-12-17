@@ -1,10 +1,10 @@
-# Chess Desk 1.5｜國際象棋教練
+# Chess Desk 1.7｜國際象棋教練
 
-Windows x64 離線國際象棋。雙擊 `dist/ChessDesk.exe`，不必安裝 Python、棋引擎或其他套件。
+Windows x64 離線國際象棋。建置後可雙擊 `dist/ChessDesk.exe` 遊玩，執行該程式不必另外安裝 Python 或棋引擎。
 
 ## 遊玩方式
 
-1. 在主選單選擇「棋局對弈」。殘局練習和棋局復盤各有尚未開放的頁面。
+1. 在主選單選擇「棋局對弈」。你也可以進入「棋局復盤」，殘局練習則仍待開放。
 2. 按棋盤上方的「＋ 新對局」或齒輪設定按鈕。
 3. 選擇棋色及對手 Elo，按「開始新對局」。白棋先行。選黑棋時電腦會先走。
 4. 點棋子，再點目的格。圓點代表合法走步，圓環代表吃子。按 Esc 取消選取。
@@ -25,6 +25,18 @@ Windows x64 離線國際象棋。雙擊 `dist/ChessDesk.exe`，不必安裝 Pyth
 
 對局自動儲存在 `%LOCALAPPDATA%\ChessDesk\game.json`，下次啟動自動接續。
 重新開局前，可先匯出想保留的棋譜。
+
+## 棋局復盤
+
+從主選單開啟「棋局復盤」。新棋譜從白棋開始，由你輪流走白棋與黑棋，Stockfish 在背景評分。
+從主線末端走出的新步會記入主線，棋譜及主線評分自動存於 `%LOCALAPPDATA%\ChessDesk\replay.json`。
+
+- 點右側棋譜的白棋或黑棋步驟即可回到該步走完的局面。點「起始局面」可回到第一步之前。
+- 回看時，照原步走可沿主線前進，改走其他合法走法會開啟暫時分支。按「結束試走」回到分岔處，按「回主線末端」回到最新進度。離開復盤也會清除試走。
+- 「悔棋」在主線末端移除最後一個半回合，在試走時只撤回分支；要清空主線可按「清空棋譜」。
+- 「匯入 PGN」可讀取標準西洋棋棋譜。如果一個檔案內有多盤棋，可以選擇其中一盤。程式匯入主線與起始局面，走棋方也依匯入的起始局面決定。
+- 白棋與黑棋的評價都以當步走棋方為準。看棋盤下方的實際局面分數、首選分數、評價與較佳路線，右側上方會顯示雙方的主線評分進度。「匯出主線」會產生 PGN。
+- 右下角的工具列使用圖示，滑鼠停留會顯示功能名稱。點燈泡開關後，淺綠色箭頭會在分析完成時指向目前局面的最佳走法。直線棋步用直線，斜走用對角線，馬用 L 形，王車易位則標示王的起點與落點。開關預設關閉。
 
 ## 棋力與限制
 
@@ -145,7 +157,13 @@ https://lichess.org/@/NDpatzer/blog/science-of-chess-what-makes-a-move-seem-bril
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe app.py
+```
+
+要產生 Windows 執行檔與對應的原始碼包，在專案目錄執行下列指令。
+
+```powershell
 .\build.ps1
+.\.venv\Scripts\python.exe package_source.py
 ```
 
 建置前 `assets/stockfish.exe` 必須存在，或保留 `vendor/stockfish-sf19.zip` 供建置腳本自動解壓。官方來源：
@@ -169,5 +187,5 @@ https://github.com/official-stockfish/Stockfish/releases/tag/sf_19
 
 Chess Desk 程式碼：Copyright (C) 2026 Chess Desk contributors，GPL-3.0-or-later，詳見 LICENSE。
 無任何擔保。Stockfish 與 python-chess 的著作權及授權見 `licenses/` 與 `THIRD_PARTY_NOTICES.txt`。
-提供的 `dist/ChessDesk-Source.zip` 包含應用程式原始碼、測試、建置腳本，以及 Stockfish 和 chess 的原始發行套件。
+產生的 `dist/ChessDesk-Source.zip` 包含應用程式原始碼、測試、建置腳本，以及 Stockfish 和 chess 的原始發行套件。
 若重新散布 exe，請一起提供原始碼及授權資料。

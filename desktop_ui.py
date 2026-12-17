@@ -191,7 +191,7 @@ def build_navigation(app):
     modes = (
         ("棋局對弈", "♞", "選擇棋色與難度，和電腦對弈。", "進入對弈  →", app.show_play),
         ("殘局練習", "♔", "從特定殘局開始，練習關鍵走法。", "尚未開放  →", None),
-        ("棋局復盤", "♜", "重看棋局，檢視對局中的關鍵走法。", "尚未開放  →", None),
+        ("棋局復盤", "♜", "匯入棋譜或自行擺譜，試走其他路線。", "進入復盤  →", app.show_replay),
     )
     app.mode_buttons = []
     for column, (title, symbol, description, button_text, action) in enumerate(modes):

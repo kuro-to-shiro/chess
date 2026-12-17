@@ -1,4 +1,4 @@
-Chess Desk 1.5 — 2026
+Chess Desk 1.7 — 2026
 
 Chess Desk application source: GPL-3.0-or-later, see LICENSE.
 

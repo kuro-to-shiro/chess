@@ -7,3 +7,5 @@ qa-*/
 qa-*.log
 /build-final.log
 /vendor/sf19/
+/dist/ChessDesk.exe
+/dist/ChessDesk-Source.zip

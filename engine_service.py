@@ -44,14 +44,14 @@ class EngineService:
                     pass
 
     def search(self, board, seconds, token, difficulty="full", review_ply=None,
-               previous_ai=None, reply=True, coach=False):
+               previous_ai=None, reply=True, coach=False, hint=False):
         if difficulty not in PROFILES:
             raise ValueError("Unknown difficulty")
         self.cancel()
         cancelled = threading.Event()
         self.cancelled = cancelled
         self.jobs.put((board.copy(stack=True), seconds, token, cancelled, difficulty,
-                       review_ply, previous_ai, reply, coach))
+                       review_ply, previous_ai, reply, coach, hint))
 
     def close(self):
         self.closed = True
@@ -178,10 +178,16 @@ class EngineService:
                 job = self.jobs.get()
                 if job is None:
                     break
-                board, seconds, token, cancelled, difficulty, review_ply, previous_ai, reply, coach = job
+                board, seconds, token, cancelled, difficulty, review_ply, previous_ai, reply, coach, hint = job
                 try:
                     self._check(cancelled)
-                    if review_ply is not None:
+                    if hint:
+                        move = None
+                        if not board.is_game_over():
+                            move, _ = self._analyse(board, seconds, cancelled)
+                        self._check(cancelled)
+                        self.events.put(("hint", token, move))
+                    elif review_ply is not None:
                         if not board.move_stack or board.ply() != review_ply:
                             raise ValueError("Review must reference the last played move")
                         self.events.put(("phase", token, "review"))
@@ -191,7 +197,7 @@ class EngineService:
                         review["opportunity"] = opportunity_feedback(previous_ai, review)
                         self._check(cancelled)
                         self.events.put(("review", token, review))
-                    if reply and not board.is_game_over():
+                    if reply and not hint and not board.is_game_over():
                         if coach:
                             self.events.put(("phase", token, "think"))
                         move, info = self._play(board, seconds, cancelled, PROFILES[difficulty], coach)

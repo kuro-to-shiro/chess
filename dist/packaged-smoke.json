@@ -1,6 +1,9 @@
 {
   "ok": true,
   "main_menu": true,
+  "replay": true,
+  "replay_toolbar": true,
+  "hint_arrow": true,
   "tk": "9.0.4",
   "ui_initialized": true,
   "bundled_licenses": true,
@@ -11,7 +14,7 @@
   "engine": "Stockfish 19",
   "coach_grade": "嚴重失誤",
   "brilliant_grade": "Brilliant",
-  "move": "c7c5",
+  "move": "d7d6",
   "difficulty": "1400",
   "levels": 7
 }

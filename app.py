@@ -14,21 +14,10 @@ from engine_service import EngineService, resource_path
 from training import DIFFICULTIES, PROFILES, DEFAULT_DIFFICULTY, thinking_time
 from desktop_ui import BG, PANEL, TEXT, MUTED, ACCENT, FONT, build_layout, build_navigation, show_setup
 
-LIGHT = "#ece5d5"
-DARK = "#708c91"
+from board_ui import MOVE_BADGES, draw_position, draw_badge
+from replay_ui import ReplayPage
+
 SAVE_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ChessDesk"
-MOVE_BADGES = {
-    "Brilliant": ("!!", "#26b9c1", "#102a2d"),
-    "最佳": ("★", "#66ad62", "#ffffff"),
-    "很好": ("✓", "#83b77a", "#152330"),
-    "尚可": ("○", "#72aebd", "#152330"),
-    "不精確": ("?!", "#edc45c", "#352810"),
-    "失誤": ("?", "#e59944", "#352410"),
-    "嚴重失誤": ("??", "#d95e58", "#ffffff"),
-    "錯失將殺": ("×", "#a87cbd", "#ffffff"),
-    "被迫敗勢": ("—", "#6f8194", "#ffffff"),
-    "待確認": ("…", "#6f8194", "#ffffff"),
-}
 BADGE_LEGEND = "!! 精彩   ★ 最佳   ✓ 很好   ○ 尚可   ?! 不精確   ? 失誤   ?? 嚴重失誤"
 
 
@@ -68,7 +57,7 @@ class ChessApp:
         self.review_line = tk.StringVar(value="")
         self.review_chance = tk.StringVar(value="對手留下的機會會等你回應後才揭示。")
         self.review_stats = tk.StringVar(value="尚無走步評價")
-        root.title("Chess Desk 1.5｜國際象棋教練")
+        root.title("Chess Desk 1.7｜國際象棋教練")
         self.ui_scale = max(1, min(2.5, root.winfo_fpixels("1i")/96))
         root.tk.call("tk", "scaling", 4/3*self.ui_scale)
         root.geometry(f"{min(self.px(1280), root.winfo_screenwidth()-self.px(40))}x{min(self.px(900), root.winfo_screenheight()-self.px(60))}")
@@ -104,6 +93,7 @@ class ChessApp:
     def _build(self):
         self.play_page = tk.Frame(self.root, bg=BG)
         build_layout(self, resource_path("assets"))
+        self.replay = ReplayPage(self, resource_path("assets"))
         build_navigation(self)
 
     def _show_page(self, page):
@@ -118,6 +108,8 @@ class ChessApp:
         if self.page is self.play_page:
             self.invalidate()
             self.save()
+        elif self.page is self.replay.frame:
+            self.replay.leave()
         self._show_page(self.menu_page)
         self.play_menu_btn.focus_set()
 
@@ -126,6 +118,10 @@ class ChessApp:
         self.render()
         self.maybe_search()
         self.start_btn.focus_set()
+
+    def show_replay(self):
+        self._show_page(self.replay.frame)
+        self.replay.enter()
 
     def show_placeholder(self, title, symbol):
         self.placeholder_title.configure(text=title)
@@ -282,6 +278,12 @@ class ChessApp:
                     if self.page is self.play_page:
                         self.render()
                         self.maybe_search()
+                    elif self.page is self.replay.frame:
+                        self.replay.engine_event(event)
+                elif self.page is self.replay.frame:
+                    if kind == "fatal":
+                        self._engine_error(event[-1])
+                    self.replay.engine_event(event)
                 elif kind == "move" and event[1] == self.token and self.busy:
                     self.busy = False
                     move, info = event[2:]
@@ -376,50 +378,7 @@ class ChessApp:
         self.draw_board()
 
     def draw_board(self):
-        c = self.canvas
-        c.delete("all")
-        width, height = c.winfo_width(), c.winfo_height()
-        self.cell = max(1, min((width-56)//8, (height-52)//8))
-        size = self.cell
-        ox, oy = (width-8*size)//2, (height-8*size)//2
-        self.origin = ox, oy
-        board = self.game.board
-        last = board.peek() if board.move_stack else None
-        targets = {m.to_square for m in board.legal_moves if m.from_square == self.selected}
-        king = board.king(board.turn) if board.is_check() else None
-        for row in range(8):
-            for col in range(8):
-                square = square_at(col, row, self.white_bottom)
-                x, y = ox+col*size, oy+row*size
-                color = LIGHT if (row+col)%2 == 0 else DARK
-                if last and square in (last.from_square, last.to_square):
-                    color = "#d2cf8c" if (row+col)%2 == 0 else "#a2ad6f"
-                if square == king:
-                    color = "#c77870"
-                if square == self.selected:
-                    color = "#e0bc6d"
-                c.create_rectangle(x, y, x+size, y+size, fill=color, outline=color)
-                piece = board.piece_at(square)
-                if piece:
-                    # Solid silhouette plus an outlined white glyph gives both colors contrast.
-                    symbol = chess.Piece(piece.piece_type, chess.WHITE).unicode_symbol()
-                    solid = chess.Piece(piece.piece_type, chess.BLACK).unicode_symbol()
-                    cx, cy = x+size/2, y+size/2
-                    font = ("Segoe UI Symbol", -int(size*.79))
-                    c.create_text(cx, cy, text=solid, font=font, fill="#fff9ec" if piece.color else "#152330")
-                    if piece.color:
-                        c.create_text(cx, cy, text=symbol, font=font, fill="#233441")
-                if square in targets:
-                    if piece or board.is_en_passant(chess.Move(self.selected, square)):
-                        c.create_oval(x+4, y+4, x+size-4, y+size-4, outline="#375957", width=4)
-                    else:
-                        r = size*.09
-                        c.create_oval(x+size/2-r, y+size/2-r, x+size/2+r, y+size/2+r, fill="#486963", outline="")
-        for i in range(8):
-            sq = square_at(i, 7, self.white_bottom)
-            c.create_text(ox+(i+.5)*size, oy+8*size+16, text=chess.FILE_NAMES[chess.square_file(sq)], fill=MUTED, font=("Segoe UI", 10))
-            sq = square_at(0, i, self.white_bottom)
-            c.create_text(ox-16, oy+(i+.5)*size, text=str(chess.square_rank(sq)+1), fill=MUTED, font=("Segoe UI", 10))
+        self.cell, self.origin = draw_position(self.canvas, self.game.board, self.white_bottom, self.selected)
         self.draw_move_feedback()
 
     def draw_move_feedback(self):
@@ -459,21 +418,8 @@ class ChessApp:
         expected = after.piece_at(move.to_square)
         if expected is None or board.piece_at(move.to_square) != expected:
             return
-        file, rank = chess.square_file(move.to_square), chess.square_rank(move.to_square)
-        col = file if self.white_bottom else 7-file
-        row = 7-rank if self.white_bottom else rank
-        size = self.cell
-        radius = min(23, max(10, size*.18), size*.43)
-        x = self.origin[0]+(col+1)*size-radius-2
-        y = self.origin[1]+row*size+radius+2
-        tags = ("move-grade", f"grade-ply-{ply}")
-        self.canvas.create_oval(x-radius+1, y-radius+2, x+radius+1, y+radius+2,
-                                fill=BG, outline=BG, tags=tags)
-        self.canvas.create_oval(x-radius, y-radius, x+radius, y+radius,
-                                fill=color, outline="#f7f3e9", width=1.5, tags=tags)
-        self.canvas.create_text(x, y, text=symbol, fill=foreground,
-                                font=("Segoe UI Symbol", -max(1, int(radius*1.22)), "bold"),
-                                tags=(*tags, "move-grade-symbol"))
+        draw_badge(self.canvas, move.to_square, self.white_bottom, self.cell, self.origin,
+                   ply, (symbol, color, foreground))
 
     def click_board(self, event):
         if not self.started or not self.game.human_turn or self.busy or not self.ready or self.error:
@@ -527,6 +473,9 @@ class ChessApp:
             self.draw_board()
         elif self.page is self.placeholder_page:
             self.show_menu()
+        elif self.page is self.replay.frame:
+            self.replay.selected = None
+            self.replay.draw_board()
 
     def undo(self):
         if self.game.board.move_stack:
@@ -583,7 +532,8 @@ class ChessApp:
         self.engine.close()
         for timer in self.root.tk.call("after", "info"):
             self.root.after_cancel(timer)
-        for button in (self.resign_btn, self.undo_btn, self.flip_btn, self.export_btn, self.start_btn, self.settings_btn):
+        for button in (self.resign_btn, self.undo_btn, self.flip_btn, self.export_btn, self.start_btn, self.settings_btn,
+                       *self.replay.toolbar_buttons):
             if hasattr(button, "tooltip"):
                 button.tooltip.hide()
                 button.tooltip.widget = None
@@ -610,11 +560,27 @@ def self_test(report_path):
             app = ChessApp(root, save_dir=Path(folder))
             root.update_idletasks()
             report["main_menu"] = app.page is app.menu_page and len(app.mode_buttons) == 3
-            for index, title in ((1, "殘局練習"), (2, "棋局復盤")):
-                app.mode_buttons[index].invoke()
-                report["main_menu"] &= (app.page is app.placeholder_page and app.placeholder_title.cget("text") == title)
-                app.placeholder_back_btn.invoke()
-                report["main_menu"] &= app.page is app.menu_page
+            app.mode_buttons[1].invoke()
+            report["main_menu"] &= app.page is app.placeholder_page and app.placeholder_title.cget("text") == "殘局練習"
+            app.placeholder_back_btn.invoke()
+            report["main_menu"] &= app.page is app.menu_page
+            app.mode_buttons[2].invoke()
+            replay = app.replay
+            replay.play(chess.Move.from_uci("e2e4"))
+            replay.play(chess.Move.from_uci("e7e5"))
+            replay.select("main", 1)
+            replay.play(chess.Move.from_uci("c7c5"))
+            report["replay"] = app.page is replay.frame and bool(replay.game.branch) and "c5" not in replay.game.pgn()
+            replay.home_line()
+            report["replay"] &= not replay.game.branch and replay.game.board.peek().uci() == "e7e5"
+            report["replay_toolbar"] = len(replay.toolbar_buttons) == 7 and all(
+                button.cget("image") and not button.cget("text") for button in replay.toolbar_buttons)
+            replay.hints[replay.hint_key()] = chess.Move.from_uci("g1f3")
+            replay.hint_button.invoke()
+            report["hint_arrow"] = bool(replay.canvas.find_withtag("best-arrow"))
+            replay.hint_button.invoke()
+            report["hint_arrow"] &= not replay.canvas.find_withtag("best-arrow")
+            app.show_menu()
             app.play_menu_btn.invoke()
             report["main_menu"] &= app.page is app.play_page
             report["tk"] = root.tk.call("info", "patchlevel")
@@ -680,7 +646,8 @@ def self_test(report_path):
                                   ok=event[2] in board.legal_moves and report["bundled_licenses"] and report["board_badge"] and
                                      report.get("coach_grade") == "嚴重失誤" and report["brilliant_badge"] and
                                      report.get("brilliant_grade") == "Brilliant" and report["notation_only"] and
-                                     report["toolbar_icons"] and report["main_menu"])
+                                     report["toolbar_icons"] and report["main_menu"] and report["replay"] and
+                                     report["replay_toolbar"] and report["hint_arrow"])
                     break
         finally:
             service.close()
