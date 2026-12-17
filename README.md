@@ -1,6 +1,6 @@
 # Chess Desk 1.7｜國際象棋教練
 
-Windows x64 離線國際象棋。雙擊 `dist/ChessDesk.exe`，不必安裝 Python、棋引擎或其他套件。
+Windows x64 離線國際象棋。建置後可雙擊 `dist/ChessDesk.exe` 遊玩，執行該程式不必另外安裝 Python 或棋引擎。
 
 ## 遊玩方式
 
@@ -157,7 +157,13 @@ https://lichess.org/@/NDpatzer/blog/science-of-chess-what-makes-a-move-seem-bril
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe app.py
+```
+
+要產生 Windows 執行檔與對應的原始碼包，在專案目錄執行下列指令。
+
+```powershell
 .\build.ps1
+.\.venv\Scripts\python.exe package_source.py
 ```
 
 建置前 `assets/stockfish.exe` 必須存在，或保留 `vendor/stockfish-sf19.zip` 供建置腳本自動解壓。官方來源：
@@ -181,5 +187,5 @@ https://github.com/official-stockfish/Stockfish/releases/tag/sf_19
 
 Chess Desk 程式碼：Copyright (C) 2026 Chess Desk contributors，GPL-3.0-or-later，詳見 LICENSE。
 無任何擔保。Stockfish 與 python-chess 的著作權及授權見 `licenses/` 與 `THIRD_PARTY_NOTICES.txt`。
-提供的 `dist/ChessDesk-Source.zip` 包含應用程式原始碼、測試、建置腳本，以及 Stockfish 和 chess 的原始發行套件。
+產生的 `dist/ChessDesk-Source.zip` 包含應用程式原始碼、測試、建置腳本，以及 Stockfish 和 chess 的原始發行套件。
 若重新散布 exe，請一起提供原始碼及授權資料。
