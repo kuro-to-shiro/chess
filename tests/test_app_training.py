@@ -33,6 +33,7 @@ class AppTrainingTests(unittest.TestCase):
         self.mock.start()
         self.app = ChessApp(self.root, Path(self.folder.name))
         self.app.ready = True
+        self.app.show_play()
 
     def tearDown(self):
         self.app.close()
@@ -236,6 +237,85 @@ class AppTrainingTests(unittest.TestCase):
         self.app.save()
         data = json.loads((Path(self.folder.name)/"game.json").read_text(encoding="utf-8"))
         self.assertNotIn("seconds", data)
+
+    def test_menu_routes_modes_and_pauses_pending_reply(self):
+        self.app.started = True
+        self.app.game.move(chess.Move.from_uci("e2e4"))
+        self.app.maybe_search()
+        old_token = self.app.token
+        self.app.show_menu()
+        self.assertFalse(self.app.busy)
+        self.assertNotEqual(self.app.token, old_token)
+        self.app.engine.events.put(("move", old_token, chess.Move.from_uci("e7e5"), {"difficulty": "1100"}))
+
+        self.app.mode_buttons[1].invoke()
+        self.assertIs(self.app.page, self.app.placeholder_page)
+        self.assertEqual(self.app.placeholder_title.cget("text"), "殘局練習")
+        self.app.placeholder_back_btn.invoke()
+        self.app.mode_buttons[2].invoke()
+        self.assertIs(self.app.page, self.app.replay.frame)
+        self.app._poll()
+        self.app.replay.back.invoke()
+        self.assertIs(self.app.page, self.app.menu_page)
+        self.assertEqual(len(self.app.engine.calls), 1)
+        self.assertEqual(self.app.game.board.ply(), 1)
+
+        self.app.play_menu_btn.invoke()
+        self.assertIs(self.app.page, self.app.play_page)
+        self.assertEqual(len(self.app.engine.calls), 2)
+        self.assertTrue(self.app.busy)
+        self.assertEqual(self.app.game.board.peek().uci(), "e2e4")
+
+    def test_replay_import_only_replaces_the_current_main_line_after_confirmation(self):
+        self.app.show_menu()
+        self.app.mode_buttons[2].invoke()
+        replay = self.app.replay
+        replay.play(chess.Move.from_uci("d2d4"))
+        pgn = Path(self.folder.name)/"test.pgn"
+        pgn.write_text('[White "A"]\n\n1. e4 e5 *\n', encoding="utf-8-sig")
+        with patch("replay_ui.filedialog.askopenfilename", return_value=str(pgn)):
+            with patch("replay_ui.messagebox.askyesno", return_value=False):
+                replay.import_pgn()
+            self.assertEqual(replay.game.main[0].uci(), "d2d4")
+            with patch("replay_ui.messagebox.askyesno", return_value=True):
+                replay.import_pgn()
+            self.assertEqual([move.uci() for move in replay.game.main], ["e2e4", "e7e5"])
+            pgn.write_text("invalid input", encoding="utf-8")
+            with patch("replay_ui.messagebox.showerror") as error:
+                replay.import_pgn()
+                error.assert_called_once()
+            self.assertEqual(len(replay.game.main), 2)
+
+    def test_replay_hint_is_an_optional_knight_arrow_for_the_displayed_position(self):
+        self.app.show_menu()
+        self.app.mode_buttons[2].invoke()
+        replay = self.app.replay
+        self.assertFalse(replay.show_hint)
+        replay.hint_button.invoke()
+        args, options = self.app.engine.calls[-1]
+        self.assertTrue(options["hint"])
+        self.assertFalse(options["reply"])
+        token = self.app.token
+        self.app.engine.events.put(("hint", token, chess.Move.from_uci("g1f3")))
+        self.app.engine.events.put(("done", token))
+        self.app._poll()
+        replay.cell = 64
+        with patch.object(replay.canvas, "winfo_width", return_value=672), patch.object(replay.canvas, "winfo_height", return_value=672):
+            replay.draw_board()
+            arrow = replay.canvas.find_withtag("best-arrow")[-1]
+            x, y, bend_x, bend_y, end_x, end_y = replay.canvas.coords(arrow)
+            self.assertEqual(x, bend_x)
+            self.assertEqual(bend_y, end_y)
+            self.assertAlmostEqual(end_x, x-replay.cell)
+            self.assertLess(bend_y, y)
+            replay.flip()
+            flipped_arrow = replay.canvas.find_withtag("best-arrow")[-1]
+            self.assertNotEqual(replay.canvas.coords(flipped_arrow)[-2:], [end_x, end_y])
+        replay.play(chess.Move.from_uci("e2e4"))
+        self.assertFalse(replay.canvas.find_withtag("best-arrow"))
+        replay.hint_button.invoke()
+        self.assertFalse(replay.show_hint)
+        self.assertFalse(replay.canvas.find_withtag("best-arrow"))
 
 
 if __name__ == "__main__":
