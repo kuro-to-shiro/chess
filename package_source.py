@@ -7,7 +7,7 @@ root = Path(__file__).resolve().parent
 output = root / "dist"
 output.mkdir(exist_ok=True)
 with zipfile.ZipFile(output / "ChessDesk-Source.zip", "w", compression=zipfile.ZIP_DEFLATED) as bundle:
-    for name in ["app.py", "desktop_ui.py", "generate_icons.py", "game.py", "engine_service.py", "training.py", "brilliant.py", "README.md", "requirements.txt",
+    for name in ["app.py", "desktop_ui.py", "board_ui.py", "replay.py", "replay_ui.py", "endgame.py", "endgame_ui.py", "generate_icons.py", "game.py", "engine_service.py", "training.py", "brilliant.py", "README.md", "requirements.txt",
                  "build.ps1", "package_source.py", "LICENSE", "THIRD_PARTY_NOTICES.txt", "assets/chess.ico"]:
         bundle.write(root / name, name)
     for directory in ("tests", "licenses"):

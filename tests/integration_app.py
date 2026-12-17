@@ -1,6 +1,7 @@
 """Run full Tk/model/worker turns in an isolated, withdrawn test app."""
 from pathlib import Path
 import gc
+import json
 import tempfile
 import time
 import tkinter as tk
@@ -15,6 +16,7 @@ class AppIntegration(unittest.TestCase):
         self.root = tk.Tk()
         self.root.withdraw()
         self.app = ChessApp(self.root, Path(self.folder.name))
+        self.app.play_menu_btn.invoke()
         self.wait_for(lambda: self.app.ready)
 
     def tearDown(self):
@@ -66,6 +68,34 @@ class AppIntegration(unittest.TestCase):
         self.assertIn("2", self.app.reviews)
         self.assertEqual(self.app.shown_review, 2)
         self.assertTrue(self.app.game.human_turn)
+
+    def test_replay_scores_both_colors_and_never_saves_the_trial_line(self):
+        self.app.show_menu()
+        self.app.mode_buttons[2].invoke()
+        replay = self.app.replay
+        for uci in ("e2e4", "e7e5"):
+            replay.play(chess.Move.from_uci(uci))
+        self.wait_for(lambda: len(replay.main_scores) == 2)
+        self.assertIn("黑棋", replay.grade_label.cget("text"))
+        replay.select("main", 1)
+        self.assertIn("白棋", replay.grade_label.cget("text"))
+        replay.play(chess.Move.from_uci("c7c5"))
+        self.wait_for(lambda: 1 in replay.branch_scores)
+        self.assertEqual(replay.game.board.ply(), 2)
+        data = json.loads(replay.path.read_text(encoding="utf-8"))
+        self.assertIn("e5", data["pgn"])
+        self.assertNotIn("c5", data["pgn"])
+        replay.end_branch_button.invoke()
+        self.assertEqual(replay.game.board.peek().uci(), "e2e4")
+        replay.latest_button.invoke()
+        self.assertEqual(replay.game.board.peek().uci(), "e7e5")
+        self.assertFalse(self.app.game.board.move_stack)
+        replay.hint_button.invoke()
+        self.wait_for(lambda: bool(replay.canvas.find_withtag("best-arrow")))
+        self.assertIn(replay.best_move(replay.hint_key()), replay.game.board.legal_moves)
+        self.assertEqual(replay.game.board.ply(), 2)
+        replay.hint_button.invoke()
+        self.assertFalse(replay.canvas.find_withtag("best-arrow"))
 
 
 if __name__ == "__main__":
