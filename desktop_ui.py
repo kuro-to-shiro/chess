@@ -30,14 +30,18 @@ class HoverTip:
         if not self.widget.winfo_exists():
             return
         self.window = tk.Toplevel(self.widget)
+        self.window.withdraw()
         self.window.overrideredirect(True)
         self.window.attributes("-topmost", True)
         tk.Label(self.window, text=self.text, bg="#344658", fg=TEXT,
                  font=(FONT, 10), padx=10, pady=6).pack()
         self.window.update_idletasks()
         x = min(self.widget.winfo_rootx(), self.widget.winfo_screenwidth()-self.window.winfo_reqwidth()-8)
-        y = max(0, self.widget.winfo_rooty()-self.window.winfo_reqheight()-7)
+        y = self.widget.winfo_rooty()-self.window.winfo_reqheight()-7
+        if y < 0:
+            y = self.widget.winfo_rooty()+self.widget.winfo_height()+7
         self.window.geometry(f"+{max(0, x)}+{y}")
+        self.window.deiconify()
 
     def hide(self, _event=None):
         if self.timer:
@@ -82,6 +86,35 @@ def icon_button(app, parent, name, fallback, label, command, asset_root):
     return button
 
 
+def board_columns(page, px, board_min, panel_min, panel_padding, gap=20):
+    body = tk.Frame(page, bg=BG)
+    body.pack(fill="both", expand=True, padx=px(22), pady=px(16))
+    body.grid_rowconfigure(0, weight=1)
+    body.grid_columnconfigure(0, weight=65, minsize=px(board_min))
+    body.grid_columnconfigure(1, weight=35, minsize=px(panel_min))
+    left = tk.Frame(body, bg=BG)
+    side = tk.Frame(body, bg=PANEL, padx=px(panel_padding), pady=px(panel_padding))
+    left.grid(row=0, column=0, sticky="nsew", padx=(0, px(gap)))
+    side.grid(row=0, column=1, sticky="nsew")
+    # Text and tree contents must not change the width of either column.
+    left.pack_propagate(False)
+    side.pack_propagate(False)
+    return left, side
+
+
+def wrap_to_width(container, *labels):
+    width = None
+
+    def fit(event):
+        nonlocal width
+        if width != event.width:
+            width = event.width
+            for label, inset in labels:
+                label.configure(wraplength=max(1, width-inset))
+
+    container.bind("<Configure>", fit, add="+")
+
+
 def build_layout(app, asset_root):
     px = app.px
     style = ttk.Style(app.root)
@@ -95,15 +128,7 @@ def build_layout(app, asset_root):
                     foreground=TEXT, arrowcolor=ACCENT, padding=px(7))
     style.map("TCombobox", fieldbackground=[("readonly", "#2b3a4b")], foreground=[("readonly", TEXT)])
 
-    body = tk.Frame(app.play_page, bg=BG)
-    body.pack(fill="both", expand=True, padx=px(22), pady=px(16))
-    body.grid_rowconfigure(0, weight=1)
-    body.grid_columnconfigure(0, weight=65, minsize=px(500))
-    body.grid_columnconfigure(1, weight=35, minsize=px(290))
-    left = tk.Frame(body, bg=BG)
-    left.grid(row=0, column=0, sticky="nsew", padx=(0, px(22)))
-    app.notation_panel = tk.Frame(body, bg=PANEL, padx=px(16), pady=px(16))
-    app.notation_panel.grid(row=0, column=1, sticky="nsew")
+    left, app.notation_panel = board_columns(app.play_page, px, 500, 290, 16, gap=22)
 
     top = tk.Frame(left, bg=BG)
     top.pack(fill="x", padx=px(24), pady=(0, px(5)))
@@ -112,9 +137,9 @@ def build_layout(app, asset_root):
     app.button(navigation, "‹ 主選單", app.show_menu).pack()
     top.grid_columnconfigure(1, weight=1)
     app.opponent = app.label(top, "電腦 · 入門（約 1100 Elo）", font=(FONT, 12, "bold"))
-    app.opponent.configure(justify="left", anchor="w")
+    app.opponent.configure(justify="left", anchor="w", height=2)
     app.opponent.grid(row=0, column=1, sticky="ew")
-    top.bind("<Configure>", lambda e: app.opponent.configure(wraplength=max(px(100), e.width-px(290))))
+    wrap_to_width(top, (app.opponent, px(290)))
     app.settings_btn = app.button(top, "⚙", app.open_setup)
     app.settings_btn.configure(font=("Segoe UI Symbol", 17), padx=px(10), pady=px(4))
     app.settings_btn.grid(row=0, column=3)
@@ -131,11 +156,12 @@ def build_layout(app, asset_root):
     app.player.pack(side="left")
     app.label(player_row, textvariable=app.status, fg=MUTED, font=(FONT, 10)).pack(side="right")
     app.board_feedback = app.label(below, "走棋後，評價會直接標在棋子右上方。",
-                                    font=(FONT, 12, "bold"), anchor="w", justify="left", wraplength=620)
+                                    font=(FONT, 12, "bold"), anchor="nw", justify="left", height=2)
     app.board_feedback.pack(fill="x", pady=(0, px(3)))
-    app.board_chance = app.label(below, "", fg=MUTED, font=(FONT, 9), anchor="w", justify="left", wraplength=620)
+    app.board_chance = app.label(below, "", fg=MUTED, font=(FONT, 9), anchor="nw", justify="left", height=2)
     app.board_chance.pack(fill="x", pady=(0, px(4)))
     app.label(below, textvariable=app.detail, fg=MUTED, font=(FONT, 9), anchor="w").pack(fill="x")
+    wrap_to_width(below, (app.board_feedback, px(4)), (app.board_chance, px(4)))
     app.canvas = tk.Canvas(left, bg=BG, highlightthickness=0, bd=0)
     app.canvas.pack(fill="both", expand=True)
     app.canvas.bind("<Configure>", lambda _: app.draw_board())
@@ -190,42 +216,28 @@ def build_navigation(app):
     cards.pack(fill="x")
     modes = (
         ("棋局對弈", "♞", "選擇棋色與難度，和電腦對弈。", "進入對弈  →", app.show_play),
-        ("殘局練習", "♔", "從特定殘局開始，練習關鍵走法。", "尚未開放  →", None),
+        ("殘局練習", "♔", "隨機練習強制將殺與有利換子。", "開始練習  →", app.show_endgame),
         ("棋局復盤", "♜", "匯入棋譜或自行擺譜，試走其他路線。", "進入復盤  →", app.show_replay),
     )
     app.mode_buttons = []
     for column, (title, symbol, description, button_text, action) in enumerate(modes):
         cards.grid_columnconfigure(column, weight=1, uniform="mode")
-        card = tk.Frame(cards, bg=PANEL, highlightbackground="#56616c" if action else "#304151",
-                        highlightthickness=1)
+        card = tk.Frame(cards, bg=PANEL, highlightbackground="#56616c", highlightthickness=1)
         card.grid(row=0, column=column, sticky="nsew", padx=(px(14) if column else 0, 0))
-        accent = tk.Frame(card, bg=ACCENT if action else "#405667", height=px(3))
+        accent = tk.Frame(card, bg=ACCENT, height=px(3))
         accent.pack(fill="x")
         inner = tk.Frame(card, bg=PANEL, padx=px(20), pady=px(18))
         inner.pack(fill="both", expand=True)
-        app.label(inner, symbol, bg=PANEL, fg=ACCENT if action else MUTED,
+        app.label(inner, symbol, bg=PANEL, fg=ACCENT,
                   font=("Segoe UI Symbol", 31)).pack(anchor="w")
         app.label(inner, title, bg=PANEL, font=(FONT, 19, "bold")).pack(anchor="w", pady=(px(6), px(6)))
         copy = app.label(inner, description, bg=PANEL, fg=MUTED, justify="left", anchor="w", wraplength=px(180))
         copy.pack(fill="x", pady=(0, px(18)))
         inner.bind("<Configure>", lambda e, label=copy: label.configure(wraplength=max(px(120), e.width-px(40))))
-        command = action or (lambda name=title, glyph=symbol: app.show_placeholder(name, glyph))
-        button = app.button(inner, button_text, command, primary=bool(action))
+        button = app.button(inner, button_text, action, primary=True)
         button.pack(side="bottom", fill="x")
         app.mode_buttons.append(button)
     app.play_menu_btn = app.mode_buttons[0]
-
-    app.placeholder_page = tk.Frame(app.root, bg=BG)
-    feature = tk.Frame(app.placeholder_page, bg=PANEL, highlightbackground="#304151", highlightthickness=1,
-                       padx=px(48), pady=px(32))
-    feature.place(relx=.5, rely=.47, anchor="center")
-    app.placeholder_icon = app.label(feature, "", bg=PANEL, fg=ACCENT, font=("Segoe UI Symbol", 40))
-    app.placeholder_icon.pack()
-    app.placeholder_title = app.label(feature, "", bg=PANEL, font=(FONT, 25, "bold"))
-    app.placeholder_title.pack(pady=(px(6), px(8)))
-    app.label(feature, "此功能尚未開放。", bg=PANEL, fg=MUTED, font=(FONT, 12)).pack()
-    app.placeholder_back_btn = app.button(feature, "‹ 返回主選單", app.show_menu)
-    app.placeholder_back_btn.pack(pady=(px(24), 0))
 
 
 def show_setup(app):

@@ -1,6 +1,9 @@
 {
   "ok": true,
   "main_menu": true,
+  "endgame_mate": true,
+  "endgame_trade": true,
+  "endgame": true,
   "replay": true,
   "replay_toolbar": true,
   "hint_arrow": true,

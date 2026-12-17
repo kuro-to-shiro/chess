@@ -6,7 +6,7 @@ from tkinter import filedialog, messagebox, ttk
 
 import chess
 from board_ui import MOVE_BADGES, draw_badge, draw_best_arrow, draw_position
-from desktop_ui import BG, PANEL, MUTED, ACCENT, FONT, icon_button
+from desktop_ui import BG, PANEL, MUTED, ACCENT, FONT, board_columns, icon_button, wrap_to_width
 from game import square_at
 from replay import ReplayGame, read_pgn
 
@@ -32,14 +32,7 @@ class ReplayPage:
     def _build(self, asset_root):
         app = self.app
         px = app.px
-        body = tk.Frame(self.frame, bg=BG)
-        body.pack(fill="both", expand=True, padx=px(22), pady=px(16))
-        body.grid_rowconfigure(0, weight=1)
-        body.grid_columnconfigure(0, weight=65, minsize=px(490))
-        body.grid_columnconfigure(1, weight=35, minsize=px(310))
-
-        left = tk.Frame(body, bg=BG)
-        left.grid(row=0, column=0, sticky="nsew", padx=(0, px(20)))
+        left, side = board_columns(self.frame, px, 490, 310, 14)
         top = tk.Frame(left, bg=BG)
         top.pack(fill="x", padx=px(22))
         self.back = app.button(top, "‹ 主選單", app.show_menu)
@@ -52,23 +45,17 @@ class ReplayPage:
         detail.pack(side="bottom", fill="x", padx=px(22))
         self.grade_label = app.label(detail, "", bg=PANEL, anchor="w", font=(FONT, 12, "bold"))
         self.grade_label.pack(fill="x")
-        self.score_label = app.label(detail, "", bg=PANEL, fg=MUTED, anchor="w", justify="left", font=(FONT, 10))
+        self.score_label = app.label(detail, "", bg=PANEL, fg=MUTED, anchor="nw", justify="left", font=(FONT, 10), height=2)
         self.score_label.pack(fill="x", pady=(px(3), 0))
-        self.line_label = app.label(detail, "", bg=PANEL, fg=MUTED, anchor="w", justify="left", font=(FONT, 9))
+        self.line_label = app.label(detail, "", bg=PANEL, fg=MUTED, anchor="nw", justify="left", font=(FONT, 9), height=2)
         self.line_label.pack(fill="x", pady=(px(2), 0))
-        def fit_detail(event):
-            wrap = max(px(160), event.width-px(24))
-            self.score_label.configure(wraplength=wrap)
-            self.line_label.configure(wraplength=wrap)
-        detail.bind("<Configure>", fit_detail)
+        wrap_to_width(detail, (self.score_label, px(28)), (self.line_label, px(28)))
 
         self.canvas = tk.Canvas(left, bg=BG, highlightthickness=0, bd=0)
         self.canvas.pack(fill="both", expand=True)
         self.canvas.bind("<Configure>", lambda _: self.draw_board())
         self.canvas.bind("<Button-1>", self.click_board)
 
-        side = tk.Frame(body, bg=PANEL, padx=px(14), pady=px(14))
-        side.grid(row=0, column=1, sticky="nsew")
         app.label(side, "主線棋譜", bg=PANEL, font=(FONT, 16, "bold")).pack(anchor="w")
         self.progress = app.label(side, "", bg=PANEL, fg=MUTED, anchor="w", font=(FONT, 9))
         self.progress.pack(fill="x", pady=(px(4), px(10)))

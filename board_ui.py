@@ -1,4 +1,4 @@
-"""Shared board rendering for play and replay."""
+"""Shared board rendering for play, replay, and endgame drills."""
 import chess
 from desktop_ui import BG, MUTED
 from game import square_at
@@ -20,11 +20,16 @@ MOVE_BADGES = {
 
 
 def draw_position(c, board, white_bottom, selected):
-    c.delete("all")
+    c.delete("move-grade", "best-arrow")
     width, height = c.winfo_width(), c.winfo_height()
     size = max(1, min((width-56)//8, (height-52)//8))
     ox, oy = (width-8*size)//2, (height-8*size)//2
     last = board.peek() if board.move_stack else None
+    picture = (size, ox, oy, white_bottom, selected, board.fen(en_passant="fen"), last)
+    if getattr(c, "position_picture", None) == picture:
+        return size, (ox, oy)
+    c.position_picture = picture
+    c.delete("position")
     targets = {m.to_square for m in board.legal_moves if m.from_square == selected}
     king = board.king(board.turn) if board.is_check() else None
     for row in range(8):
@@ -38,7 +43,7 @@ def draw_position(c, board, white_bottom, selected):
                 color = "#c77870"
             if square == selected:
                 color = "#e0bc6d"
-            c.create_rectangle(x, y, x+size, y+size, fill=color, outline=color)
+            c.create_rectangle(x, y, x+size, y+size, fill=color, outline=color, tags="position")
             piece = board.piece_at(square)
             if piece:
                 # Solid silhouette plus an outlined white glyph gives both colors contrast.
@@ -46,20 +51,22 @@ def draw_position(c, board, white_bottom, selected):
                 solid = chess.Piece(piece.piece_type, chess.BLACK).unicode_symbol()
                 cx, cy = x+size/2, y+size/2
                 font = ("Segoe UI Symbol", -int(size*.79))
-                c.create_text(cx, cy, text=solid, font=font, fill="#fff9ec" if piece.color else "#152330")
+                c.create_text(cx, cy, text=solid, font=font, fill="#fff9ec" if piece.color else "#152330", tags="position")
                 if piece.color:
-                    c.create_text(cx, cy, text=symbol, font=font, fill="#233441")
+                    c.create_text(cx, cy, text=symbol, font=font, fill="#233441", tags="position")
             if square in targets:
                 if piece or board.is_en_passant(chess.Move(selected, square)):
-                    c.create_oval(x+4, y+4, x+size-4, y+size-4, outline="#375957", width=4)
+                    c.create_oval(x+4, y+4, x+size-4, y+size-4, outline="#375957", width=4, tags="position")
                 else:
                     r = size*.09
-                    c.create_oval(x+size/2-r, y+size/2-r, x+size/2+r, y+size/2+r, fill="#486963", outline="")
+                    c.create_oval(x+size/2-r, y+size/2-r, x+size/2+r, y+size/2+r, fill="#486963", outline="", tags="position")
     for i in range(8):
         sq = square_at(i, 7, white_bottom)
-        c.create_text(ox+(i+.5)*size, oy+8*size+16, text=chess.FILE_NAMES[chess.square_file(sq)], fill=MUTED, font=("Segoe UI", 10))
+        c.create_text(ox+(i+.5)*size, oy+8*size+16, text=chess.FILE_NAMES[chess.square_file(sq)],
+                      fill=MUTED, font=("Segoe UI", 10), tags="position")
         sq = square_at(0, i, white_bottom)
-        c.create_text(ox-16, oy+(i+.5)*size, text=str(chess.square_rank(sq)+1), fill=MUTED, font=("Segoe UI", 10))
+        c.create_text(ox-16, oy+(i+.5)*size, text=str(chess.square_rank(sq)+1),
+                      fill=MUTED, font=("Segoe UI", 10), tags="position")
     return size, (ox, oy)
 
 

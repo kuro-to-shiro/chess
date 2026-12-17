@@ -9,6 +9,7 @@ import tkinter as tk
 import chess
 import chess.engine as ce
 from app import ChessApp
+from endgame import PUZZLE_SEEDS, Puzzle
 from training import make_review, PROFILES, thinking_time
 
 
@@ -249,9 +250,8 @@ class AppTrainingTests(unittest.TestCase):
         self.app.engine.events.put(("move", old_token, chess.Move.from_uci("e7e5"), {"difficulty": "1100"}))
 
         self.app.mode_buttons[1].invoke()
-        self.assertIs(self.app.page, self.app.placeholder_page)
-        self.assertEqual(self.app.placeholder_title.cget("text"), "殘局練習")
-        self.app.placeholder_back_btn.invoke()
+        self.assertIs(self.app.page, self.app.endgame.frame)
+        self.app.show_menu()
         self.app.mode_buttons[2].invoke()
         self.assertIs(self.app.page, self.app.replay.frame)
         self.app._poll()
@@ -265,6 +265,53 @@ class AppTrainingTests(unittest.TestCase):
         self.assertEqual(len(self.app.engine.calls), 2)
         self.assertTrue(self.app.busy)
         self.assertEqual(self.app.game.board.peek().uci(), "e2e4")
+
+    def test_analysis_and_puzzle_text_keep_board_geometry_stable(self):
+        self.root.attributes("-alpha", 0)
+        self.root.deiconify()
+        self.root.geometry(f"{self.app.px(920)}x{self.app.px(660)}")
+
+        def board_view(page):
+            self.root.update_idletasks()
+            self.assertGreater(page.canvas.winfo_width(), 1)
+            return page.canvas.winfo_width(), page.canvas.winfo_height(), page.cell, page.origin
+
+        report = self.review(self.app.game.board, "e2e4")
+        self.app.game.move(chess.Move.from_uci("e2e4"))
+        self.app.render()
+        before = board_view(self.app)
+        squares_and_pieces = self.app.canvas.find_withtag("position")
+        self.app.reviews["1"] = dict(report, opportunity="對手露出破綻，可以趁機調動棋子並壓縮對手的活動空間。" * 2)
+        self.app.render()
+        self.assertEqual(board_view(self.app), before)
+        self.assertEqual(self.app.canvas.find_withtag("position"), squares_and_pieces)
+        self.assertEqual(self.badge_text(), ["★"])
+
+        self.app.show_menu()
+        self.app.show_replay()
+        replay = self.app.replay
+        replay.play(chess.Move.from_uci("e2e4"))
+        before = board_view(replay)
+        replay.main_scores[1] = dict(report, line="e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O " * 3)
+        replay.draw_board()
+        self.assertEqual(board_view(replay), before)
+
+        self.app.show_menu()
+        endgame = self.app.endgame
+        endgame.puzzle = Puzzle("mate", *PUZZLE_SEEDS["mate"][0])
+        endgame.retry()
+        self.app.show_endgame()
+        before = board_view(endgame)
+        endgame.puzzle = Puzzle("trade", *PUZZLE_SEEDS["trade"][0])
+        endgame.retry()
+        self.assertEqual(board_view(endgame), before)
+        previous_fen = endgame.board.fen()
+        with patch.object(endgame, "work"):
+            endgame.new_puzzle()
+        self.assertEqual(endgame.board.fen(), previous_fen)
+        self.root.geometry(f"{self.app.px(1040)}x{self.app.px(750)}")
+        self.root.update()
+        self.assertNotEqual(board_view(endgame), before)
 
     def test_replay_import_only_replaces_the_current_main_line_after_confirmation(self):
         self.app.show_menu()

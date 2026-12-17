@@ -15,6 +15,7 @@ from training import DIFFICULTIES, PROFILES, DEFAULT_DIFFICULTY, thinking_time
 from desktop_ui import BG, PANEL, TEXT, MUTED, ACCENT, FONT, build_layout, build_navigation, show_setup
 
 from board_ui import MOVE_BADGES, draw_position, draw_badge
+from endgame_ui import EndgamePage
 from replay_ui import ReplayPage
 
 SAVE_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ChessDesk"
@@ -57,7 +58,7 @@ class ChessApp:
         self.review_line = tk.StringVar(value="")
         self.review_chance = tk.StringVar(value="對手留下的機會會等你回應後才揭示。")
         self.review_stats = tk.StringVar(value="尚無走步評價")
-        root.title("Chess Desk 1.7｜國際象棋教練")
+        root.title("Chess Desk 1.9.1｜國際象棋教練")
         self.ui_scale = max(1, min(2.5, root.winfo_fpixels("1i")/96))
         root.tk.call("tk", "scaling", 4/3*self.ui_scale)
         root.geometry(f"{min(self.px(1280), root.winfo_screenwidth()-self.px(40))}x{min(self.px(900), root.winfo_screenheight()-self.px(60))}")
@@ -93,6 +94,7 @@ class ChessApp:
     def _build(self):
         self.play_page = tk.Frame(self.root, bg=BG)
         build_layout(self, resource_path("assets"))
+        self.endgame = EndgamePage(self)
         self.replay = ReplayPage(self, resource_path("assets"))
         build_navigation(self)
 
@@ -110,6 +112,8 @@ class ChessApp:
             self.save()
         elif self.page is self.replay.frame:
             self.replay.leave()
+        elif self.page is self.endgame.frame:
+            self.endgame.leave()
         self._show_page(self.menu_page)
         self.play_menu_btn.focus_set()
 
@@ -123,11 +127,9 @@ class ChessApp:
         self._show_page(self.replay.frame)
         self.replay.enter()
 
-    def show_placeholder(self, title, symbol):
-        self.placeholder_title.configure(text=title)
-        self.placeholder_icon.configure(text=symbol)
-        self._show_page(self.placeholder_page)
-        self.placeholder_back_btn.focus_set()
+    def show_endgame(self):
+        self._show_page(self.endgame.frame)
+        self.endgame.enter()
 
     def play_shortcut(self, action):
         if self.page is self.play_page:
@@ -317,9 +319,8 @@ class ChessApp:
                     self._engine_error(event[-1])
         except queue.Empty:
             pass
-        if self.busy and self.game.result == "*":
-            phase = "正在評估你的走法" if self.phase == "review" else "電腦思考中"
-            self.status.set(phase + "…")
+        if self.page is self.endgame.frame:
+            self.endgame.poll()
         self.root.after(80, self._poll)
 
     def _engine_error(self, text):
@@ -384,8 +385,6 @@ class ChessApp:
     def draw_move_feedback(self):
         """Annotate only the latest human move, independent of sidebar history selection."""
         board = self.game.board
-        self.board_feedback.configure(wraplength=max(self.px(220), self.canvas.winfo_width()-2*self.px(24)))
-        self.board_chance.configure(wraplength=max(self.px(220), self.canvas.winfo_width()-2*self.px(24)))
         ply = board.ply() - (0 if board.turn != self.game.human else 1)
         if ply <= board.root().ply() or not board.move_stack:
             self.board_feedback.configure(text="走棋後，評價會直接標在棋子右上方。", fg=MUTED)
@@ -471,11 +470,12 @@ class ChessApp:
         if self.page is self.play_page:
             self.selected = None
             self.draw_board()
-        elif self.page is self.placeholder_page:
-            self.show_menu()
         elif self.page is self.replay.frame:
             self.replay.selected = None
             self.replay.draw_board()
+        elif self.page is self.endgame.frame:
+            self.endgame.selected = None
+            self.endgame.draw_board()
 
     def undo(self):
         if self.game.board.move_stack:
@@ -528,6 +528,7 @@ class ChessApp:
         if self.closed:
             return
         self.closed = True
+        self.endgame.cancel_job()
         self.save()
         self.engine.close()
         for timer in self.root.tk.call("after", "info"):
@@ -560,9 +561,43 @@ def self_test(report_path):
             app = ChessApp(root, save_dir=Path(folder))
             root.update_idletasks()
             report["main_menu"] = app.page is app.menu_page and len(app.mode_buttons) == 3
+            endgame = app.endgame
+            endgame.mode.set("五步內強制將殺")
             app.mode_buttons[1].invoke()
-            report["main_menu"] &= app.page is app.placeholder_page and app.placeholder_title.cget("text") == "殘局練習"
-            app.placeholder_back_btn.invoke()
+
+            def wait_for_endgame():
+                deadline = time.monotonic() + 20
+                while endgame.busy and time.monotonic() < deadline:
+                    root.update()
+                    time.sleep(.01)
+                if endgame.busy:
+                    raise RuntimeError("Endgame exercise timed out")
+
+            for kind in ("mate", "trade"):
+                if kind == "trade":
+                    endgame.mode.set("有利換子")
+                    endgame.new_puzzle()
+                wait_for_endgame()
+                if not (app.page is endgame.frame and endgame.puzzle and endgame.puzzle.kind == kind):
+                    raise RuntimeError(f"Could not generate an endgame {kind} exercise")
+                starting_pieces = len(endgame.board.piece_map())
+                planned_moves = endgame.remaining
+                for _ in range(planned_moves):
+                    endgame.hint_button.invoke()
+                    wait_for_endgame()
+                    if not endgame.hint or not endgame.canvas.find_withtag("best-arrow"):
+                        raise RuntimeError(f"Missing hint for endgame {kind}")
+                    endgame.play(endgame.hint)
+                    wait_for_endgame()
+                    if endgame.solved:
+                        break
+                solved = endgame.solved and starting_pieces >= 5
+                if kind == "trade":
+                    solved &= planned_moves >= 2 and len(endgame.moves) >= 3
+                endgame.retry_button.invoke()
+                report[f"endgame_{kind}"] = solved and not endgame.solved and not endgame.moves
+            report["endgame"] = report["endgame_mate"] and report["endgame_trade"]
+            app.show_menu()
             report["main_menu"] &= app.page is app.menu_page
             app.mode_buttons[2].invoke()
             replay = app.replay
@@ -647,7 +682,7 @@ def self_test(report_path):
                                      report.get("coach_grade") == "嚴重失誤" and report["brilliant_badge"] and
                                      report.get("brilliant_grade") == "Brilliant" and report["notation_only"] and
                                      report["toolbar_icons"] and report["main_menu"] and report["replay"] and
-                                     report["replay_toolbar"] and report["hint_arrow"])
+                                     report["replay_toolbar"] and report["hint_arrow"] and report["endgame"])
                     break
         finally:
             service.close()
