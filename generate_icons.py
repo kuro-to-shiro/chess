@@ -8,7 +8,7 @@ for name in ("flag", "undo", "flip", "download", "upload", "trash", "last", "hin
     for disabled in (False, True):
         im = Image.new("RGBA", (256, 256))
         draw = ImageDraw.Draw(im)
-        color = "#657582" if disabled else "#ecf0ef"
+        color = "#81947d" if disabled else "#f4d69a"
         if name == "flag":
             draw.line([(65, 218), (65, 42)], fill=color, width=15)
             draw.polygon([(73, 48), (122, 48), (145, 65), (202, 65), (202, 145), (145, 145), (122, 128), (73, 128)], fill=color)

@@ -1,6 +1,23 @@
-# Chess Desk 1.9.1｜國際象棋教練
+# Chess Desk 2.3｜國際象棋教練
 
 Windows x64 離線國際象棋。雙擊 `dist/ChessDesk.exe`，不必安裝 Python、棋引擎或其他套件。
+
+## 使用教學
+
+從主選單按「使用教學」開始 18 步導覽。金框會依序標示主選單、棋局對弈、殘局練習、棋局復盤和音樂控制，旁邊的說明卡會提示你下一個操作。
+
+- 用下方的「上一步」、「下一步」或鍵盤左右鍵切換步驟。左下角選單可直接跳到想看的功能。按「跳過」或 Esc 回主選單。
+- 跟著淺綠箭頭試走，或按「看示範」自動播放。可以中途暫停、接手走棋，也能按「重新練習」重來。
+- 示範棋盤與正式存檔分開。教學中不會投降、匯入或清空正式棋譜。音樂與音量可以直接操作，音量設定仍會儲存。
+- 最後一步可以點選任一模式直接進入，或按「完成」回主選單。
+
+## 背景音樂
+
+在主選單、棋局對弈、殘局練習或棋局復盤，按右上角「♫ 播放音樂」就會在背景播放。切換頁面時音樂會接續播放。按「暫停音樂」可暫停，按「繼續播放」可從同一位置接續。離開程式即停止播放。
+
+右上角的「音量」滑桿只調整背景音樂。預設為 35%，可調整到 0–100%，拉到 0% 會靜音。程式會把上次的音量存到 `%LOCALAPPDATA%\ChessDesk\music.json`，下次啟動時自動套用。
+
+音樂使用網路和 Microsoft Edge WebView2 Runtime。棋局功能可以離線使用。選曲為 Mercury Redux 的 [A Classical Mix to Play Chess Like a Grandmaster](https://www.youtube.com/watch?v=-scpRk2xZcI)。
 
 ## 遊玩方式
 
@@ -164,9 +181,12 @@ https://lichess.org/@/NDpatzer/blog/science-of-chess-what-makes-a-move-seem-bril
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\player\build-player.ps1
 .\.venv\Scripts\python.exe app.py
 .\build.ps1
 ```
+
+建置腳本使用 Windows .NET Framework 的 C# 編譯器，首次建置播放器時會從 NuGet 下載 WebView2 SDK 並核對 SHA-256。
 
 建置前 `assets/stockfish.exe` 必須存在，或保留 `vendor/stockfish-sf19.zip` 供建置腳本自動解壓。官方來源：
 https://github.com/official-stockfish/Stockfish/releases/tag/sf_19

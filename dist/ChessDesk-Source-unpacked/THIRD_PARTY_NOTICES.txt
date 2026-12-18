@@ -1,4 +1,4 @@
-Chess Desk 1.9.1 — 2026
+Chess Desk 2.3 — 2026
 
 Chess Desk application source: GPL-3.0-or-later, see LICENSE.
 
@@ -26,4 +26,10 @@ https://pyinstaller.org/en/stable/license.html
 
 Microsoft JhengHei UI and Segoe UI Symbol are accessed as installed Windows
 system fonts; font files are not distributed with this application.
-Pillow is used only to generate the application icon at build time.
+Pillow 13.0.0 is used for desktop artwork and icon rendering. See licenses/Pillow.txt.
+Microsoft WebView2 SDK 1.0.4402.50 is used by the optional music player.
+See licenses/WebView2-LICENSE.txt and licenses/WebView2-NOTICE.txt.
+Menu artwork supplied by the project owner as a design reference.
+Background music streamed through YouTube: Mercury Redux,
+A Classical Mix to Play Chess Like a Grandmaster,
+https://www.youtube.com/watch?v=-scpRk2xZcI

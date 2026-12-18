@@ -3,12 +3,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 from training import DIFFICULTIES
 
-BG = "#131c27"
-PANEL = "#1c2836"
-TEXT = "#ecf0ef"
-MUTED = "#a6b4c2"
-ACCENT = "#d6b778"
-FONT = "Microsoft JhengHei UI"
+from desk_theme import ACCENT, BG, BRASS, CONTROL, FONT, HOVER, MUTED, PANEL, TEXT, WoodSurface
 
 
 class HoverTip:
@@ -33,7 +28,7 @@ class HoverTip:
         self.window.withdraw()
         self.window.overrideredirect(True)
         self.window.attributes("-topmost", True)
-        tk.Label(self.window, text=self.text, bg="#344658", fg=TEXT,
+        tk.Label(self.window, text=self.text, bg=CONTROL, fg=TEXT,
                  font=(FONT, 10), padx=10, pady=6).pack()
         self.window.update_idletasks()
         x = min(self.widget.winfo_rootx(), self.widget.winfo_screenwidth()-self.window.winfo_reqwidth()-8)
@@ -68,9 +63,9 @@ class IconButton(tk.Button):
 
 def icon_button(app, parent, name, fallback, label, command, asset_root):
     px = app.px
-    options = dict(text="", command=command, bg="#293b4b", fg=TEXT,
-                   activebackground="#3a5265", activeforeground=TEXT,
-                   disabledforeground="#657582", relief="flat", bd=0,
+    options = dict(text="", command=command, bg=CONTROL, fg=TEXT,
+                   activebackground=HOVER, activeforeground=TEXT,
+                   disabledforeground="#8a907b", relief="flat", bd=0,
                    cursor="hand2", takefocus=True)
     images = []
     try:
@@ -86,16 +81,17 @@ def icon_button(app, parent, name, fallback, label, command, asset_root):
     return button
 
 
-def board_columns(page, px, board_min, panel_min, panel_padding, gap=20):
-    body = tk.Frame(page, bg=BG)
-    body.pack(fill="both", expand=True, padx=px(22), pady=px(16))
+def board_columns(page, app, board_min, panel_min, panel_padding, gap=20):
+    px = app.px
+    body = WoodSurface(page, app.art)
+    body.pack(fill="both", expand=True)
     body.grid_rowconfigure(0, weight=1)
     body.grid_columnconfigure(0, weight=65, minsize=px(board_min))
     body.grid_columnconfigure(1, weight=35, minsize=px(panel_min))
-    left = tk.Frame(body, bg=BG)
-    side = tk.Frame(body, bg=PANEL, padx=px(panel_padding), pady=px(panel_padding))
-    left.grid(row=0, column=0, sticky="nsew", padx=(0, px(gap)))
-    side.grid(row=0, column=1, sticky="nsew")
+    left = tk.Frame(body, bg=BG, highlightthickness=1, highlightbackground=BRASS)
+    side = tk.Frame(body, bg=PANEL, highlightthickness=1, highlightbackground=BRASS, padx=px(panel_padding), pady=px(panel_padding))
+    left.grid(row=0, column=0, sticky="nsew", padx=(px(18), px(gap)), pady=px(14))
+    side.grid(row=0, column=1, sticky="nsew", padx=(0, px(18)), pady=px(14))
     # Text and tree contents must not change the width of either column.
     left.pack_propagate(False)
     side.pack_propagate(False)
@@ -120,18 +116,25 @@ def build_layout(app, asset_root):
     style = ttk.Style(app.root)
     style.theme_use("clam")
     style.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT,
+                    lightcolor=PANEL, darkcolor=PANEL, bordercolor=BRASS,
                     rowheight=px(38), borderwidth=0, font=("Segoe UI", 12))
-    style.configure("Treeview.Heading", background="#243545", foreground=MUTED,
+    style.configure("Treeview.Heading", background="#183e31", foreground=MUTED,
                     font=(FONT, 10), padding=px(8), relief="flat")
-    style.map("Treeview", background=[("selected", "#3b5365")])
-    style.configure("TCombobox", fieldbackground="#2b3a4b", background="#2b3a4b",
-                    foreground=TEXT, arrowcolor=ACCENT, padding=px(7))
-    style.map("TCombobox", fieldbackground=[("readonly", "#2b3a4b")], foreground=[("readonly", TEXT)])
+    style.map("Treeview", background=[("selected", "#41684c")])
+    style.configure("Vertical.TScrollbar", background=CONTROL, troughcolor=PANEL,
+                    bordercolor=PANEL, lightcolor=CONTROL, darkcolor=CONTROL, arrowcolor=ACCENT)
+    style.map("Vertical.TScrollbar", background=[("active", HOVER)])
+    style.configure("TCombobox", fieldbackground=CONTROL, background=CONTROL, bordercolor=BRASS,
+                    lightcolor=CONTROL, darkcolor=CONTROL, foreground=TEXT, arrowcolor=ACCENT, padding=px(7))
+    style.map("TCombobox", fieldbackground=[("readonly", CONTROL)], foreground=[("readonly", TEXT)])
+    app.root.option_add("*TCombobox*Listbox.background", PANEL)
+    app.root.option_add("*TCombobox*Listbox.foreground", TEXT)
+    app.root.option_add("*TCombobox*Listbox.selectBackground", HOVER)
 
-    left, app.notation_panel = board_columns(app.play_page, px, 500, 290, 16, gap=22)
+    left, app.notation_panel = board_columns(app.play_page, app, 500, 290, 16, gap=22)
 
     top = tk.Frame(left, bg=BG)
-    top.pack(fill="x", padx=px(24), pady=(0, px(5)))
+    top.pack(fill="x", padx=px(18), pady=(px(10), 0))
     navigation = tk.Frame(top, bg=BG)
     navigation.grid(row=0, column=0, padx=(0, px(10)))
     app.button(navigation, "‹ 主選單", app.show_menu).pack()
@@ -144,7 +147,7 @@ def build_layout(app, asset_root):
     app.settings_btn.configure(font=("Segoe UI Symbol", 17), padx=px(10), pady=px(4))
     app.settings_btn.grid(row=0, column=3)
     app.settings_btn.tooltip = HoverTip(app.settings_btn, "對局設定：棋色與 Elo")
-    app.start_btn = app.button(top, "＋ 新對局", app.open_setup)
+    app.start_btn = app.button(top, "＋ 新對局", app.open_setup, primary=True)
     app.start_btn.grid(row=0, column=2, padx=(px(6), px(6)))
 
     # Reserve player and feedback rows before giving remaining height to the board.
@@ -156,7 +159,7 @@ def build_layout(app, asset_root):
     app.player.pack(side="left")
     app.label(player_row, textvariable=app.status, fg=MUTED, font=(FONT, 10)).pack(side="right")
     app.board_feedback = app.label(below, "走棋後，評價會直接標在棋子右上方。",
-                                    font=(FONT, 12, "bold"), anchor="nw", justify="left", height=2)
+                                    font=(FONT, 12, "bold"), anchor="nw", justify="left", height=1)
     app.board_feedback.pack(fill="x", pady=(0, px(3)))
     app.board_chance = app.label(below, "", fg=MUTED, font=(FONT, 9), anchor="nw", justify="left", height=2)
     app.board_chance.pack(fill="x", pady=(0, px(4)))
@@ -174,7 +177,7 @@ def build_layout(app, asset_root):
     app.label(heading, "CHESS DESK", bg=PANEL, fg=MUTED, font=("Segoe UI", 9, "bold")).pack(side="right")
     controls = tk.Frame(side, bg=PANEL)
     controls.pack(side="bottom", fill="x", pady=(px(16), 0))
-    tk.Frame(controls, bg="#304151", height=1).pack(fill="x", pady=(0, px(14)))
+    tk.Frame(controls, bg="#927748", height=1).pack(fill="x", pady=(0, px(14)))
     row = tk.Frame(controls, bg=PANEL)
     row.pack(fill="x")
     for index in range(4):
@@ -194,50 +197,14 @@ def build_layout(app, asset_root):
     for col, title, width in [("n", "回合", 48), ("w", "白棋", 112), ("b", "黑棋", 112)]:
         app.history.heading(col, text=title)
         app.history.column(col, width=px(width), minwidth=px(35), anchor="center", stretch=col != "n")
-    app.history.tag_configure("even", background="#20303f")
-    app.history.tag_configure("latest", background="#304556", foreground=TEXT)
+    app.history.tag_configure("even", background="#133e31")
+    app.history.tag_configure("latest", background="#375d42", foreground=TEXT)
     scroll = ttk.Scrollbar(history_frame, orient="vertical", command=app.history.yview)
     app.history.configure(yscrollcommand=scroll.set)
     scroll.pack(side="right", fill="y")
     app.history.pack(fill="both", expand=True)
     for key, action in (("n", app.open_setup), ("z", app.undo), ("f", app.flip), ("s", app.export)):
         app.root.bind(f"<Control-{key}>", lambda _, callback=action: app.play_shortcut(callback))
-
-
-def build_navigation(app):
-    px = app.px
-    app.menu_page = tk.Frame(app.root, bg=BG)
-    content = tk.Frame(app.menu_page, bg=BG)
-    content.place(relx=.5, rely=.47, relwidth=.87, anchor="center")
-    app.label(content, "CHESS DESK", fg=ACCENT, font=("Segoe UI", 13, "bold")).pack(anchor="w")
-    app.label(content, "主選單", font=(FONT, 35, "bold")).pack(anchor="w", pady=(px(4), px(30)))
-
-    cards = tk.Frame(content, bg=BG)
-    cards.pack(fill="x")
-    modes = (
-        ("棋局對弈", "♞", "選擇棋色與難度，和電腦對弈。", "進入對弈  →", app.show_play),
-        ("殘局練習", "♔", "隨機練習強制將殺與有利換子。", "開始練習  →", app.show_endgame),
-        ("棋局復盤", "♜", "匯入棋譜或自行擺譜，試走其他路線。", "進入復盤  →", app.show_replay),
-    )
-    app.mode_buttons = []
-    for column, (title, symbol, description, button_text, action) in enumerate(modes):
-        cards.grid_columnconfigure(column, weight=1, uniform="mode")
-        card = tk.Frame(cards, bg=PANEL, highlightbackground="#56616c", highlightthickness=1)
-        card.grid(row=0, column=column, sticky="nsew", padx=(px(14) if column else 0, 0))
-        accent = tk.Frame(card, bg=ACCENT, height=px(3))
-        accent.pack(fill="x")
-        inner = tk.Frame(card, bg=PANEL, padx=px(20), pady=px(18))
-        inner.pack(fill="both", expand=True)
-        app.label(inner, symbol, bg=PANEL, fg=ACCENT,
-                  font=("Segoe UI Symbol", 31)).pack(anchor="w")
-        app.label(inner, title, bg=PANEL, font=(FONT, 19, "bold")).pack(anchor="w", pady=(px(6), px(6)))
-        copy = app.label(inner, description, bg=PANEL, fg=MUTED, justify="left", anchor="w", wraplength=px(180))
-        copy.pack(fill="x", pady=(0, px(18)))
-        inner.bind("<Configure>", lambda e, label=copy: label.configure(wraplength=max(px(120), e.width-px(40))))
-        button = app.button(inner, button_text, action, primary=True)
-        button.pack(side="bottom", fill="x")
-        app.mode_buttons.append(button)
-    app.play_menu_btn = app.mode_buttons[0]
 
 
 def show_setup(app):
@@ -259,8 +226,8 @@ def show_setup(app):
     colors.pack(fill="x")
     for value, title in [("white", "白棋 · 先手"), ("black", "黑棋 · 後手")]:
         tk.Radiobutton(colors, text=title, variable=side, value=value, indicatoron=False,
-                       font=(FONT, 12), bg="#2b3a4b", fg=TEXT, selectcolor="#526f68",
-                       activebackground="#425766", activeforeground=TEXT, bd=0,
+                       font=(FONT, 12), bg="#214d3e", fg=TEXT, selectcolor="#487554",
+                       activebackground="#38664a", activeforeground=TEXT, bd=0,
                        padx=px(20), pady=px(12)).pack(side="left", expand=True, fill="x", padx=(0, px(4)))
     app.label(dialog, "對手難度", bg=PANEL, fg=MUTED).pack(anchor="w", pady=(px(18), px(8)))
     combo = ttk.Combobox(dialog, textvariable=difficulty, values=[d.label for d in DIFFICULTIES],

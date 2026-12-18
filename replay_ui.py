@@ -32,9 +32,9 @@ class ReplayPage:
     def _build(self, asset_root):
         app = self.app
         px = app.px
-        left, side = board_columns(self.frame, px, 490, 310, 14)
+        left, side = board_columns(self.frame, app, 490, 310, 14)
         top = tk.Frame(left, bg=BG)
-        top.pack(fill="x", padx=px(22))
+        top.pack(fill="x", padx=px(22), pady=(px(10), 0))
         self.back = app.button(top, "‹ 主選單", app.show_menu)
         self.back.pack(side="left")
         app.label(top, "棋局復盤", font=(FONT, 15, "bold")).pack(side="left", padx=px(12))
@@ -96,7 +96,7 @@ class ReplayPage:
         for col, title, width in (("number", "步數", 55), ("side", "棋色", 61), ("move", "走法", 116)):
             tree.heading(col, text=title)
             tree.column(col, width=self.app.px(width), minwidth=self.app.px(45), anchor="center", stretch=col == "move")
-        tree.tag_configure("even", background="#20303f")
+        tree.tag_configure("even", background="#133e31")
         scroll = ttk.Scrollbar(frame, orient="vertical", command=tree.yview)
         tree.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
@@ -235,7 +235,7 @@ class ReplayPage:
             if self.hints.get(key) is None:
                 self.hints.pop(key, None)
         else:
-            self.hint_button.configure(bg="#293b4b", activebackground="#3a5265", relief="flat")
+            self.hint_button.configure(bg="#214d3e", activebackground="#316650", relief="flat")
             self.hint_button.tooltip.text = "顯示最佳走法箭頭（目前關閉）"
             if self.job and self.job[0] == "hint":
                 self._cancel()

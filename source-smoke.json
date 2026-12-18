@@ -1,6 +1,7 @@
 {
   "ok": true,
   "main_menu": true,
+  "guide": true,
   "endgame_mate": true,
   "endgame_trade": true,
   "endgame": true,
@@ -17,7 +18,7 @@
   "engine": "Stockfish 19",
   "coach_grade": "嚴重失誤",
   "brilliant_grade": "Brilliant",
-  "move": "b8c6",
+  "move": "e7e5",
   "difficulty": "1400",
   "levels": 7
 }

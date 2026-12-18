@@ -1,5 +1,6 @@
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
+& .\player\build-player.ps1
 & .\.venv\Scripts\python.exe generate_icons.py
 if ($LASTEXITCODE -ne 0) { throw 'Icon generation failed.' }
 if (-not (Test-Path -LiteralPath 'assets/stockfish.exe')) {
@@ -23,7 +24,7 @@ try {
     if (Test-Path -LiteralPath $pythonLibraryBin -PathType Container) {
         $env:PATH = "$pythonLibraryBin;$originalPath"
     }
-    & .\.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --onefile --windowed --name ChessDesk --icon assets/chess.ico --add-binary 'assets/stockfish.exe;assets' --add-data 'assets/chess.ico;assets' --add-data 'assets/icons;assets/icons' --add-data 'licenses;licenses' --add-data 'LICENSE;.' --add-data 'THIRD_PARTY_NOTICES.txt;.' --collect-all chess app.py
+    & .\.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --onefile --windowed --name ChessDesk --icon assets/chess.ico --add-binary 'assets/stockfish.exe;assets' --add-data 'assets/chess.ico;assets' --add-data 'assets/desk.png;assets' --add-data 'assets/icons;assets/icons' --add-data 'build/music;music' --add-data 'licenses;licenses' --add-data 'LICENSE;.' --add-data 'THIRD_PARTY_NOTICES.txt;.' --collect-all chess app.py
     if ($LASTEXITCODE -ne 0) { throw 'PyInstaller build failed.' }
 } finally {
     $env:PATH = $originalPath

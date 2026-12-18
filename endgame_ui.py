@@ -36,9 +36,9 @@ class EndgamePage:
     def _build(self):
         app = self.app
         px = app.px
-        left, side = board_columns(self.frame, px, 460, 280, 20)
+        left, side = board_columns(self.frame, app, 460, 280, 20)
         top = tk.Frame(left, bg=BG)
-        top.pack(fill="x", padx=px(20))
+        top.pack(fill="x", padx=px(20), pady=(px(10), 0))
         app.button(top, "‹ 主選單", app.show_menu).pack(side="left")
         app.label(top, "殘局練習", font=(FONT, 15, "bold")).pack(side="left", padx=px(12))
         self.side_label = app.label(top, "", fg=ACCENT)
@@ -51,6 +51,7 @@ class EndgamePage:
         app.label(side, "題型", bg=PANEL, fg=MUTED).pack(anchor="w")
         choices = ttk.Combobox(side, textvariable=self.mode, values=tuple(self.MODES),
                                state="readonly", font=(FONT, 12), width=16)
+        self.choices = choices
         choices.pack(fill="x", pady=(px(5), px(18)))
         choices.bind("<<ComboboxSelected>>", lambda _: self.new_puzzle())
 
@@ -59,9 +60,9 @@ class EndgamePage:
         self.instructions = app.label(side, "", bg=PANEL, fg=MUTED, justify="left", anchor="nw", height=4)
         self.instructions.pack(fill="x")
 
-        feedback = tk.Frame(side, bg="#263747", padx=px(12), pady=px(10))
+        feedback = tk.Frame(side, bg="#204d3c", padx=px(12), pady=px(10))
         feedback.pack(fill="x", pady=(px(18), px(12)))
-        self.feedback = app.label(feedback, "", bg="#263747", font=(FONT, 12, "bold"),
+        self.feedback = app.label(feedback, "", bg="#204d3c", font=(FONT, 12, "bold"),
                                   justify="left", anchor="nw", height=3)
         self.feedback.pack(fill="x")
         self.move_label = app.label(side, "", bg=PANEL, fg=MUTED, font=("Segoe UI", 11),

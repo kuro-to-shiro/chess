@@ -1,4 +1,5 @@
 """Own-app widget/model tests; no desktop input or user save files."""
+import gc
 import queue
 import json
 import tempfile
@@ -9,6 +10,7 @@ import tkinter as tk
 import chess
 import chess.engine as ce
 from app import ChessApp
+from guide_ui import LESSONS
 from endgame import PUZZLE_SEEDS, Puzzle
 from training import make_review, PROFILES, thinking_time
 
@@ -40,10 +42,160 @@ class AppTrainingTests(unittest.TestCase):
         self.app.close()
         self.mock.stop()
         self.folder.cleanup()
+        # Collect cyclic Tk widgets here before a later engine thread can collect them.
+        del self.app, self.root
+        gc.collect()
 
     def review(self, board, uci):
         move = chess.Move.from_uci(uci)
         return make_review(board, move, {"pv": [move], "score": ce.PovScore(ce.Cp(20), board.turn), "depth": 18}, ce.Cp(20))
+
+    def test_guide_exercises_are_independent_of_game_and_replay(self):
+        app, root = self.app, self.root
+        app.game.move(chess.Move.from_uci("d2d4"))
+        app.replay.game.play(chess.Move.from_uci("c2c4"))
+        app.show_menu()
+        original = app.game.board.fen(), app.replay.game.pgn()
+        root.attributes("-alpha", 0)
+        root.geometry("920x660")
+        root.deiconify()
+        root.update()
+        button = app.menu_page.guide_button
+        self.assertLess(button.winfo_y()+button.winfo_height(), app.mode_buttons[0].winfo_y())
+        button.invoke()
+        root.update()
+        guide = app.guide
+        self.assertIs(app.page, guide.frame)
+
+        def press(widget, **coords):
+            widget.event_generate("<ButtonPress-1>", **coords)
+            widget.event_generate("<ButtonRelease-1>", **coords)
+
+        def jump(name):
+            index = next(i for i, step in enumerate(LESSONS) if step.target == name)
+            guide.choices.current(index)
+            guide.choices.event_generate("<<ComboboxSelected>>")
+            root.update()
+            self.assertEqual(guide.index, index)
+
+        def click(square):
+            x, y = guide.origin
+            press(guide.canvas, x=x+chess.square_file(square)*guide.cell+guide.cell//2,
+                                        y=y+(7-chess.square_rank(square))*guide.cell+guide.cell//2)
+
+        press(app.mode_buttons[0], x=40, y=40)
+        root.update()
+        self.assertIs(app.page, guide.frame)
+        self.assertIn(app.start_btn, guide.targets)
+        press(app.start_btn)
+        root.update()
+        self.assertIsNone(app.setup_dialog)
+        self.assertIs(guide.canvas, app.canvas)
+        click(chess.E2)
+        click(chess.E3)
+        self.assertEqual(guide.board.fen(), chess.STARTING_FEN)
+        click(chess.E2)
+        click(chess.E4)
+        self.assertEqual(guide.board.peek().uci(), "e7e5")
+        guide.reset.invoke()
+        self.assertEqual(guide.board.fen(), chess.STARTING_FEN)
+        guide.next_button.invoke()
+        click(chess.G1)
+        click(chess.F3)
+        self.assertTrue(guide.canvas.find_withtag("move-grade-symbol"))
+        jump("tools")
+        press(app.flip_btn)
+        self.assertFalse(guide.white_bottom)
+        self.assertTrue(app.white_bottom)
+        jump("mate")
+        click(chess.B6)
+        click(chess.B7)
+        self.assertTrue(guide.board.is_checkmate())
+        guide.next_button.invoke()
+        click(chess.C2)
+        click(chess.H2)
+        self.assertEqual(guide.arrow.uci(), "h2h8")
+        click(chess.H2)
+        click(chess.H8)
+        self.assertIsNone(guide.arrow)
+        self.assertEqual(guide.board.piece_type_at(chess.H8), chess.QUEEN)
+        jump("select")
+        tree = app.replay.main_tree
+        x, y, w, h = tree.bbox("1")
+        press(tree, x=x+w//2, y=y+h//2)
+        root.update()
+        self.assertEqual(guide.lesson.target, "branch")
+        click(chess.C7)
+        click(chess.C5)
+        self.assertEqual(guide.board.peek().uci(), "c7c5")
+        guide.next_button.invoke()
+        root.update()
+        press(app.replay.latest_button)
+        self.assertEqual(guide.board.peek().uci(), "e7e5")
+        jump("hint")
+        press(app.replay.hint_button)
+        root.update()
+        self.assertTrue(guide.canvas.find_withtag("best-arrow"))
+        press(guide.canvas)
+        self.assertFalse(guide.canvas.find_withtag("best-arrow"))
+        guide.next_button.invoke()
+        guide.previous.invoke()
+        self.assertEqual(guide.lesson.target, "hint")
+        guide.next_button.invoke()
+        guide.next_button.invoke()
+        guide.next_button.invoke()
+        self.assertIs(app.page, app.menu_page)
+        button.invoke()
+        self.assertEqual(guide.index, 0)
+        jump("finish")
+        press(app.mode_buttons[0], x=40, y=40)
+        self.assertIs(app.page, app.play_page)
+        app.show_menu()
+        button.invoke()
+        app._deselect()
+        self.assertIs(app.page, app.menu_page)
+        self.assertEqual(original, (app.game.board.fen(), app.replay.game.pgn()))
+
+    def test_guide_layout_demos_and_cleanup(self):
+        app, root, guide = self.app, self.root, self.app.guide
+        app.show_menu()
+        root.attributes("-alpha", 0)
+        root.geometry("920x660")
+        root.deiconify()
+        root.update()
+        original_tags = app.canvas.bindtags()
+        original_mode = app.endgame.mode.get()
+        app.show_guide()
+        for index, step in enumerate(LESSONS):
+            guide.show(index)
+            root.update()
+            left, top, right, bottom = guide.bounds
+            card = guide.card
+            x, y = card.winfo_x(), card.winfo_y()
+            w, h = card.winfo_width(), card.winfo_height()
+            self.assertTrue(x+w <= left or x >= right or y+h <= top or y >= bottom, step.title)
+            self.assertLessEqual(y+h, guide.footer.winfo_rooty()-root.winfo_rooty())
+            self.assertTrue(all(item.winfo_ismapped() for item in guide.spot.lines))
+            if step.moves:
+                guide.demo.invoke()
+                self.assertIsNotNone(guide.timer)
+                guide.demo.invoke()
+                self.assertIsNone(guide.timer)
+                guide.demo.invoke()
+                while guide.timer:
+                    root.after_cancel(guide.timer)
+                    guide.tick()
+                self.assertIsNone(guide.arrow)
+                self.assertEqual(guide.prompt.cget("text"), step.success)
+        guide.show(2)
+        guide.demo.invoke()
+        guide.skip.invoke()
+        root.update()
+        self.assertIsNone(guide.timer)
+        self.assertFalse(guide.card.winfo_ismapped())
+        self.assertEqual(app.canvas.bindtags(), original_tags)
+        self.assertEqual(app.endgame.mode.get(), original_mode)
+        self.assertIs(app.page, app.menu_page)
 
     def test_default_and_legacy_save_compatibility(self):
         self.assertEqual(self.app.profile().key, "1100")

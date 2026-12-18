@@ -1,10 +1,10 @@
 """Shared board rendering for play, replay, and endgame drills."""
 import chess
-from desktop_ui import BG, MUTED
+from desk_theme import BG, BRASS, MUTED
 from game import square_at
 
-LIGHT = "#ece5d5"
-DARK = "#708c91"
+LIGHT = "#f0dfba"
+DARK = "#66866b"
 MOVE_BADGES = {
     "Brilliant": ("!!", "#26b9c1", "#102a2d"),
     "最佳": ("★", "#66ad62", "#ffffff"),
@@ -30,6 +30,8 @@ def draw_position(c, board, white_bottom, selected):
         return size, (ox, oy)
     c.position_picture = picture
     c.delete("position")
+    c.create_rectangle(ox-4, oy-4, ox+8*size+4, oy+8*size+4,
+                       outline=BRASS, width=2, tags="position")
     targets = {m.to_square for m in board.legal_moves if m.from_square == selected}
     king = board.king(board.turn) if board.is_check() else None
     for row in range(8):

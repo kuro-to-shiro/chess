@@ -12,11 +12,14 @@ import chess
 from game import Game, square_at
 from engine_service import EngineService, resource_path
 from training import DIFFICULTIES, PROFILES, DEFAULT_DIFFICULTY, thinking_time
-from desktop_ui import BG, PANEL, TEXT, MUTED, ACCENT, FONT, build_layout, build_navigation, show_setup
+from desktop_ui import build_layout, show_setup
+from desk_theme import BG, PANEL, TEXT, MUTED, ACCENT, CONTROL, HOVER, FONT, DeskArt, DeskHeader, MainMenu
+from music import MusicPlayer
 
 from board_ui import MOVE_BADGES, draw_position, draw_badge
 from endgame_ui import EndgamePage
 from replay_ui import ReplayPage
+from guide_ui import GuidePage, LESSONS
 
 SAVE_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ChessDesk"
 BADGE_LEGEND = "!! 精彩   ★ 最佳   ✓ 很好   ○ 尚可   ?! 不精確   ? 失誤   ?? 嚴重失誤"
@@ -58,7 +61,7 @@ class ChessApp:
         self.review_line = tk.StringVar(value="")
         self.review_chance = tk.StringVar(value="對手留下的機會會等你回應後才揭示。")
         self.review_stats = tk.StringVar(value="尚無走步評價")
-        root.title("Chess Desk 1.9.1｜國際象棋教練")
+        root.title("Chess Desk 2.3｜國際象棋教練")
         self.ui_scale = max(1, min(2.5, root.winfo_fpixels("1i")/96))
         root.tk.call("tk", "scaling", 4/3*self.ui_scale)
         root.geometry(f"{min(self.px(1280), root.winfo_screenwidth()-self.px(40))}x{min(self.px(900), root.winfo_screenheight()-self.px(60))}")
@@ -82,28 +85,39 @@ class ChessApp:
 
     def button(self, parent, text, command, primary=False):
         return tk.Button(parent, text=text, command=command, font=(FONT, 11, "bold"),
-                         bg=ACCENT if primary else "#2b3a4b", fg=BG if primary else TEXT,
-                         activebackground="#e5ca95" if primary else "#3c5065",
+                         bg=ACCENT if primary else CONTROL, fg=BG if primary else TEXT,
+                         activebackground="#e5ca95" if primary else HOVER,
                          activeforeground=BG if primary else TEXT,
-                         disabledforeground="#6d7b86", bd=0, relief="flat",
+                         disabledforeground="#989879", bd=0, relief="flat",
                          cursor="hand2", padx=self.px(12), pady=self.px(8), takefocus=True)
 
     def px(self, value):
         return max(1, round(value*self.ui_scale))
 
     def _build(self):
+        self.art = DeskArt(resource_path("assets/desk.png"))
+        self.music = MusicPlayer(self.save_dir)
+        self.header = DeskHeader(self)
         self.play_page = tk.Frame(self.root, bg=BG)
         build_layout(self, resource_path("assets"))
         self.endgame = EndgamePage(self)
         self.replay = ReplayPage(self, resource_path("assets"))
-        build_navigation(self)
+        self.menu_page = MainMenu(self)
+        self.mode_buttons = self.menu_page.cards
+        self.guide = GuidePage(self)
+        self.play_menu_btn = self.mode_buttons[0]
+        self.sections = {self.menu_page: "MAIN MENU", self.play_page: "PLAY", self.guide.frame: "HOW TO PLAY",
+                         self.endgame.frame: "ENDGAMES", self.replay.frame: "GAME REVIEW"}
 
     def _show_page(self, page):
         if self.page is page:
             return
+        if self.page is self.guide.frame:
+            self.guide.leave()
         if self.page is not None:
             self.page.pack_forget()
         self.page = page
+        self.header.section.configure(text="CHESS DESK / " + self.sections[page])
         page.pack(fill="both", expand=True)
 
     def show_menu(self):
@@ -130,6 +144,10 @@ class ChessApp:
     def show_endgame(self):
         self._show_page(self.endgame.frame)
         self.endgame.enter()
+
+    def show_guide(self):
+        self._show_page(self.guide.frame)
+        self.guide.enter()
 
     def play_shortcut(self, action):
         if self.page is self.play_page:
@@ -319,6 +337,7 @@ class ChessApp:
                     self._engine_error(event[-1])
         except queue.Empty:
             pass
+        self.header.sync()
         if self.page is self.endgame.frame:
             self.endgame.poll()
         self.root.after(80, self._poll)
@@ -476,6 +495,8 @@ class ChessApp:
         elif self.page is self.endgame.frame:
             self.endgame.selected = None
             self.endgame.draw_board()
+        elif self.page is self.guide.frame:
+            self.show_menu()
 
     def undo(self):
         if self.game.board.move_stack:
@@ -528,6 +549,7 @@ class ChessApp:
         if self.closed:
             return
         self.closed = True
+        self.music.close()
         self.endgame.cancel_job()
         self.save()
         self.engine.close()
@@ -548,6 +570,45 @@ class ChessApp:
         self.root.destroy()
 
 
+def check_music(app):
+    """Opt-in network check using the same buttons and player as a game."""
+    def wait_for(expected, volume):
+        deadline = time.monotonic() + 35
+        while app.music.state != expected or app.music.reported_volume != volume:
+            app.root.update()
+            if app.music.state in ("failed", "unavailable", "blocked", "stopped") or time.monotonic() > deadline:
+                raise RuntimeError(f"Expected {expected} at {volume}%, got {app.music.state} at {app.music.reported_volume}%")
+            time.sleep(.03)
+
+    app.header.volume.set(12)
+    app.header.button.invoke()
+    try:
+        wait_for("playing", 12)
+        player = app.music.process
+        app.show_play()
+        app.header.volume.set(0)
+        wait_for("playing", 0)
+        app.header.button.invoke()
+        wait_for("paused", 0)
+        app.show_menu()
+        app.show_replay()
+        app.header.volume.set(8)
+        wait_for("paused", 8)
+        app.header.button.invoke()
+        wait_for("playing", 8)
+        app.show_menu()
+        app.show_endgame()
+        app.header.button.invoke()
+        wait_for("paused", 8)
+        if app.music.process is not player:
+            raise RuntimeError("Player was replaced during navigation")
+    finally:
+        app.music.close()
+        app.show_menu()
+    if MusicPlayer(app.save_dir).volume != 8:
+        raise RuntimeError("Saved music volume was not restored")
+
+
 def self_test(report_path):
     """Packaged smoke check: Tk, bundled engine and a legal reply without UI."""
     import tempfile
@@ -561,8 +622,22 @@ def self_test(report_path):
             app = ChessApp(root, save_dir=Path(folder))
             root.update_idletasks()
             report["main_menu"] = app.page is app.menu_page and len(app.mode_buttons) == 3
+            app.menu_page.guide_button.invoke()
+            guide = app.guide
+            report["guide"] = app.page is guide.frame
+            for step in LESSONS:
+                report["guide"] &= guide.lesson is step and guide.title.cget("text") == step.title
+                if step.moves:
+                    report["guide"] &= bool(guide.canvas.find_withtag("best-arrow"))
+                guide.next_button.invoke()
+            report["guide"] &= app.page is app.menu_page
+            # The music test also enters the endgame page, which retains the current puzzle.
             endgame = app.endgame
             endgame.mode.set("五步內強制將殺")
+            if "--test-music" in sys.argv:
+                check_music(app)
+                report["music_play_pause_resume"] = True
+                report["music_volume_and_restore"] = True
             app.mode_buttons[1].invoke()
 
             def wait_for_endgame():
@@ -681,7 +756,7 @@ def self_test(report_path):
                                   ok=event[2] in board.legal_moves and report["bundled_licenses"] and report["board_badge"] and
                                      report.get("coach_grade") == "嚴重失誤" and report["brilliant_badge"] and
                                      report.get("brilliant_grade") == "Brilliant" and report["notation_only"] and
-                                     report["toolbar_icons"] and report["main_menu"] and report["replay"] and
+                                     report["toolbar_icons"] and report["main_menu"] and report["guide"] and report["replay"] and
                                      report["replay_toolbar"] and report["hint_arrow"] and report["endgame"])
                     break
         finally:
